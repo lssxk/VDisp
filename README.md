@@ -11,8 +11,6 @@
 [![Platform](https://img.shields.io/badge/Android-11%2B%20(API%2030%2B)-green.svg)](#兼容性)
 [![Language](https://img.shields.io/badge/Java-8-orange.svg)](#目录结构)
 
-<img src="docs/images/overlay_calc.png" width="320" alt="VDisp 悬浮小窗：虚拟屏中运行着计算器">
-
 </div>
 
 ---
