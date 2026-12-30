@@ -1,0 +1,14 @@
+VDisp
+Copyright (C) 2026 VDisp contributors
+
+This project is licensed under the GNU Affero General Public License,
+version 3 (AGPL-3.0). See LICENSE.
+
+Portions of this project are derived from Operit2
+(https://github.com/AAswordman/Operit2), Copyright (C) Operit2 contributors,
+licensed under AGPL-3.0. Specifically:
+  - daemon/src/com/vdisp/DisplayInput.java
+  - daemon/src/com/vdisp/ShellUiAutomation.java
+These files were modified/trimmed for VDisp. See THIRD_PARTY_NOTICES.md.
+
+Third-party components: see THIRD_PARTY_NOTICES.md and licenses/Apache-2.0.txt.
