@@ -32,8 +32,9 @@ curl -s -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"tap","x":540,"y":1200}'
 | cmd | 参数 | 返回 | 说明 |
 |---|---|---|---|
 | `ping` | — | `{ok, displayId, v}` | 探活 |
-| `state` | — | `{ok, displayId, w, h, dpi, name, surfaceAttached, ownerAlive, hadOwner, autoExitMs, ctrlPort, framesPort, httpPort, rotation, exposed, physRotation, physModeW, physModeH, phys1Rotation, phys1ModeW, phys1ModeH, v}` | 完整状态（含物理屏几何） |
+| `state` | — | `{ok, displayId, w, h, dpi, name, surfaceAttached, ownerAlive, hadOwner, autoExitMs, ctrlPort, framesPort, httpPort, rotation, exposed, orientLock, physRotation, physModeW, physModeH, phys1Rotation, phys1ModeW, phys1ModeH, v}` | 完整状态（含物理屏几何） |
 | `expose` | `on` (bool) | `{ok, exposed}` | 开关 HTTP 接口 |
+| `orientlock` | `on` (bool) | `{ok, orientLock}` | 开关「按应用声明方向固定虚拟屏旋转」（默认开） |
 | `create` | `w`, `h`, `dpi`, `name` | `{ok, displayId, w, h, dpi, name}` | 重建虚拟屏；若已有 Surface 则沿用 |
 | `destroy` | — | `{ok}` | 销毁虚拟屏（里头 App 退出） |
 | `attach` | — | `{ok, displayId}` | 查询当前 displayId |
@@ -124,7 +125,7 @@ CLASSPATH=/data/local/tmp/vdisp.dex app_process /system/bin com.vdisp.Daemon \
 
 | 工具 | 对应命令 |
 |---|---|
-| `vd_create` | `create` |
+| `vd_create` | `create`（支持 `preset`：main / secondary / 1.5k） |
 | `vd_state` | `state` |
 | `vd_destroy` | `destroy` |
 | `vd_tap` | `tap` |

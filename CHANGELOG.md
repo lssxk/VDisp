@@ -2,6 +2,26 @@
 
 本项目用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [3.1.0] — 2026-12-30
+
+### 修复
+- **插件无法调用 daemon**（`vd_*` 工具全部报 `TypeError: ... Tools.Network ... httpPost`）：
+  Operit ToolPkg API 2.0.x 的网络命名空间是 `Tools.Net`，改为 `Tools.Net.httpPost`（兼容旧名 `Tools.Network` 兜底）。
+- **部分横屏应用会变回竖屏**：daemon 新增方向锁定（`orientationLockLoop`）——
+  每秒读虚拟屏内栈顶 Activity 的 `requestedOrientation`，映射成旋转值后用
+  `cmd window user-rotation -d <id> lock <rotation>` 把虚拟屏旋转固定到应用声明的方向；
+  应用改了声明就再转一次，声明不明确（SENSOR/FULL 等）则 `free` 解除。
+  `state` 新增 `orientLock`，新增命令 `orientlock`（on/off）可开关。
+
+### 新增
+- **尺寸预设 `1.5k`**：1260×2100@560（宽 1260=1.5K 屏宽，比例取 OriginOS 6 默认小窗 3:5）。
+  控制台新增按钮「③c 创建虚拟屏（1.5K 1260×2100 · 小窗比例 3:5）」；
+  autostart 支持 `--es size 1.5k`；插件 `vd_create` 支持 `preset`（main / secondary / 1.5k）。
+
+### 文档
+- `docs/api.md`：`state` 补 `orientLock`、命令表补 `orientlock`、`vd_create` 注明 preset。
+- `README.md`：控制台按钮表补 ③c。
+
 ## [3.0.0] — 2026-12-30
 
 首个开源版本（即内部 v3 的最终形态）。

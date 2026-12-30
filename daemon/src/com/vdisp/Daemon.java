@@ -117,6 +117,7 @@ public class Daemon {
         HttpApi.start(httpPort);
         new Thread(new Runnable() { public void run() { autoExitWatcher(); } }, "vdisp-auto-exit").start();
         new Thread(new Runnable() { public void run() { handshakeLoop(); } }, "vdisp-handshake").start();
+        new Thread(new Runnable() { public void run() { orientationLockLoop(); } }, "vdisp-orient-lock").start();
 
         Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
             public void run() {
@@ -508,8 +509,17 @@ public class Daemon {
                         }
                     } catch (Throwable t) { /* ignore */ }
                     res.put("exposed", exposed);
+                    res.put("orientLock", orientLock);
                     res.put("v", 2);
                     break;
+                case "orientlock": {
+                    boolean on = req.optBoolean("on", req.optBoolean("enabled", true));
+                    orientLock = on;
+                    res.put("ok", true);
+                    res.put("orientLock", orientLock);
+                    log("orientlock -> " + orientLock);
+                    break;
+                }
                 case "expose": {
                     boolean on = req.optBoolean("on", req.optBoolean("enabled", true));
                     exposed = on;
@@ -740,6 +750,92 @@ public class Daemon {
             log("exec " + cmd + " err: " + t);
         }
         return res.toString();
+    }
+
+    // ---------------- 方向锁定：读应用声明方向 → 固定虚拟屏旋转 ----------------
+
+    /**
+     * 解决“部分横屏应用会变成竖屏”：虚拟屏带 FLAG_ROTATES_WITH_CONTENT，旋转由顶部 Activity
+     * 的 requestedOrientation 决定；但应用切 Activity / 重建期间，系统会把虚拟屏 rotation
+     * 回退到 0，之后不再自动恢复。
+     *
+     * 做法：每秒读一次虚拟屏内栈顶 Activity 声明的 requestedOrientation，映射为旋转值，
+     * 用 `cmd window user-rotation -d <id> lock <rot>` 固定该虚拟屏旋转；应用又声明新方向就再转一次。
+     */
+    static volatile boolean orientLock = true;
+
+    static void orientationLockLoop() {
+        int lastLocked = -1;
+        while (true) {
+            try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+            try {
+                if (!orientLock) { lastLocked = -1; continue; }
+                int id = currentDisplayId();
+                if (id < 0) { lastLocked = -1; continue; }
+                int want = desiredRotationForTopActivity(id);
+                if (want < 0) {
+                    if (lastLocked >= 0) { setUserRotation(id, null); lastLocked = -1; }
+                    continue;
+                }
+                int cur = display.rotation();
+                if (cur != want || lastLocked != want) {
+                    setUserRotation(id, want);
+                    if (cur != want) log("orientLock: rotation " + cur + " -> " + want);
+                    lastLocked = want;
+                }
+            } catch (Throwable t) { /* ignore */ }
+        }
+    }
+
+    /** 读虚拟屏内栈顶 Activity 的 requestedOrientation，转 0..3；无法判断返回 -1。 */
+    static int desiredRotationForTopActivity(int displayId) {
+        try {
+            String out = exec("/system/bin/dumpsys", "activity", "activities");
+            String key = "Display #" + displayId + " ";
+            int p = out.indexOf(key);
+            if (p < 0) return -1;
+            int end = out.indexOf("Display #", p + key.length());
+            String sec = end > 0 ? out.substring(p, end) : out.substring(p);
+            int o = sec.indexOf("requestedOrientation=");
+            if (o < 0) return -1;
+            int e = sec.indexOf('\n', o);
+            String name = sec.substring(o + "requestedOrientation=".length(),
+                    e < 0 ? sec.length() : e).trim();
+            return rotationForOrientation(name);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** SCREEN_ORIENTATION_* → 旋转（竖=0/2，横=1/3）；未指定/传感器类返回 -1（不干预）。 */
+    static int rotationForOrientation(String name) {
+        if (name == null) return -1;
+        if (name.equals("SCREEN_ORIENTATION_LANDSCAPE")
+                || name.equals("SCREEN_ORIENTATION_SENSOR_LANDSCAPE")
+                || name.equals("SCREEN_ORIENTATION_USER_LANDSCAPE")) return 1;
+        if (name.equals("SCREEN_ORIENTATION_REVERSE_LANDSCAPE")) return 3;
+        if (name.equals("SCREEN_ORIENTATION_PORTRAIT")
+                || name.equals("SCREEN_ORIENTATION_SENSOR_PORTRAIT")
+                || name.equals("SCREEN_ORIENTATION_USER_PORTRAIT")
+                || name.equals("SCREEN_ORIENTATION_NOSENSOR")
+                || name.equals("SCREEN_ORIENTATION_USER")
+                || name.equals("SCREEN_ORIENTATION_UNSPECIFIED")) return 0;
+        if (name.equals("SCREEN_ORIENTATION_REVERSE_PORTRAIT")) return 2;
+        return -1;
+    }
+
+    /** 设置/解除该 display 的用户旋转锁；rotation==null 表示 free（恢复系统自动决定）。 */
+    static void setUserRotation(int displayId, Integer rotation) {
+        try {
+            if (rotation == null) {
+                exec("/system/bin/cmd", "window", "user-rotation", "-d", "" + displayId, "free");
+            } else {
+                exec("/system/bin/cmd", "window", "user-rotation", "-d", "" + displayId,
+                        "lock", "" + rotation);
+            }
+        } catch (Throwable t) {
+            log("setUserRotation err: " + t);
+        }
     }
 
     static int parseKeyCode(String s) {

@@ -12,8 +12,9 @@ METADATA
     "tools": [
         {
             "name": "vd_create",
-            "description": "创建虚拟屏（默认 1080x2400 dpi=480）。返回 displayId。",
+            "description": "创建虚拟屏（默认 1080x2400 dpi=480）。可传 preset：main / secondary / 1.5k（1260×2100@560）。返回 displayId。",
             "parameters": [
+                {"name": "preset", "type": "string", "description": "尺寸预设：main / secondary / 1.5k", "required": false},
                 {"name": "w", "type": "number", "description": "宽度", "required": false},
                 {"name": "h", "type": "number", "description": "高度", "required": false},
                 {"name": "dpi", "type": "number", "description": "densityDpi", "required": false},
@@ -111,12 +112,30 @@ METADATA
 var DAEMON_HTTP = "http://127.0.0.1:18502/cmd";
 
 /**
+ * 尺寸预设（与 App 控制台一致）。
+ *   main      : 1080×2400@480（旧主屏预设）
+ *   secondary : 422×682@180（副屏/小窗预设）
+ *   1.5k      : 1260×2100@560（1.5K 屏 + OriginOS 6 默认小窗比例 3:5）
+ */
+var VD_PRESETS = {
+    "main": { w: 1080, h: 2400, dpi: 480 },
+    "secondary": { w: 422, h: 682, dpi: 180 },
+    "1.5k": { w: 1260, h: 2100, dpi: 560 }
+};
+
+/**
  * 调 daemon HTTP API。返回 {ok, ...} 对象（字符串）。
+ * 当前 Operit ToolPkg API（2.0.x）的网络命名空间是 Tools.Net；旧版本可能叫 Tools.Network，
+ * 这里两者都兼容。
  */
 async function vdCall(req) {
     try {
         var body = JSON.stringify(req);
-        var res = await Tools.Network.httpPost(DAEMON_HTTP, body);
+        var net = (typeof Tools !== "undefined" && Tools) ? (Tools.Net || Tools.Network || null) : null;
+        if (!net || typeof net.httpPost !== "function") {
+            return JSON.stringify({ ok: false, err: "Tools.Net.httpPost unavailable" });
+        }
+        var res = await net.httpPost(DAEMON_HTTP, body);
         if (res && typeof res.content === "string" && res.content.length > 0) {
             return res.content;
         }
@@ -131,6 +150,10 @@ async function vdCall(req) {
 
 async function vd_create(params) {
     var req = { cmd: "create" };
+    if (params && params.preset) {
+        var p = VD_PRESETS[String(params.preset).toLowerCase()];
+        if (p) { req.w = p.w; req.h = p.h; req.dpi = p.dpi; }
+    }
     if (params && params.w) req.w = params.w;
     if (params && params.h) req.h = params.h;
     if (params && params.dpi) req.dpi = params.dpi;

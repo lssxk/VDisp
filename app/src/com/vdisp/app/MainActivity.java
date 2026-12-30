@@ -46,6 +46,8 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
 
     private static final String SIZE_MAIN = "main";
     private static final String SIZE_SECONDARY = "secondary";
+    /** 1.5K 预设：宽 1260，比例用 OriginOS 6 默认小窗比例 3:5 → 1260×2100，dpi 560。 */
+    private static final String SIZE_1K5 = "1.5k";
     private String sizeMode = SIZE_MAIN;
 
     private static final String PREFS = "vdisp";
@@ -104,7 +106,7 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
         final int disp = it.getIntExtra("display", OverlayWindow.PHYSICAL_DISPLAY_MAIN);
         String sz = it.getStringExtra("size");
         if (sz != null && sz.length() > 0) {
-            sizeMode = SIZE_SECONDARY.equalsIgnoreCase(sz) ? SIZE_SECONDARY : SIZE_MAIN;
+            setSizeMode(sz);
         }
         log("autostart: 目标物理屏 " + disp + " 分辨率=" + sizeMode + " " + sizeW() + "×" + sizeH());
         ui.postDelayed(new Runnable() {
@@ -113,17 +115,25 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
     }
 
     private int sizeW() {
-        return SIZE_SECONDARY.equals(sizeMode) ? 422 : DaemonBridge.DEFAULT_W;
+        if (SIZE_SECONDARY.equals(sizeMode)) return 422;
+        if (SIZE_1K5.equals(sizeMode)) return 1260;
+        return DaemonBridge.DEFAULT_W;
     }
     private int sizeH() {
-        return SIZE_SECONDARY.equals(sizeMode) ? 682 : DaemonBridge.DEFAULT_H;
+        if (SIZE_SECONDARY.equals(sizeMode)) return 682;
+        if (SIZE_1K5.equals(sizeMode)) return 2100;
+        return DaemonBridge.DEFAULT_H;
     }
     private int sizeDpi() {
-        return SIZE_SECONDARY.equals(sizeMode) ? 180 : DaemonBridge.DEFAULT_DPI;
+        if (SIZE_SECONDARY.equals(sizeMode)) return 180;
+        if (SIZE_1K5.equals(sizeMode)) return 560;
+        return DaemonBridge.DEFAULT_DPI;
     }
 
     private void setSizeMode(String mode) {
-        sizeMode = SIZE_MAIN.equals(mode) ? SIZE_MAIN : SIZE_SECONDARY;
+        if (SIZE_SECONDARY.equalsIgnoreCase(mode)) sizeMode = SIZE_SECONDARY;
+        else if (SIZE_1K5.equalsIgnoreCase(mode)) sizeMode = SIZE_1K5;
+        else sizeMode = SIZE_MAIN;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_SIZE, sizeMode).apply();
     }
 
@@ -478,6 +488,10 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
 
         root.addView(makeBtn("③b 创建虚拟屏（副屏大小 422×682）", new View.OnClickListener() {
             public void onClick(View v) { setSizeMode(SIZE_SECONDARY); doCreate(); }
+        }));
+
+        root.addView(makeBtn("③c 创建虚拟屏（1.5K 1260×2100 · 小窗比例 3:5）", new View.OnClickListener() {
+            public void onClick(View v) { setSizeMode(SIZE_1K5); doCreate(); }
         }));
 
         root.addView(makeBtn("④ 在物理屏 0 显示小窗", new View.OnClickListener() {
