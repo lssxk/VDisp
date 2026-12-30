@@ -52,6 +52,8 @@ public class OverlayWindow {
         void onSurfaceDestroyed();
         /** 三态切换（WindowChrome.MODE_*）。 */
         void onModeChanged(int mode);
+        /** 用户点击顶栏关闭按钮：关闭虚拟屏并断开 daemon。 */
+        void onCloseRequested();
     }
 
     private static final int MODE_EXPANDED = WindowChrome.MODE_EXPANDED;
@@ -402,6 +404,11 @@ public class OverlayWindow {
         chrome.closeBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { collapseStep(); }
         });
+        chrome.quitBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (listener != null) listener.onCloseRequested();
+            }
+        });
         chrome.miniClose.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { collapseStep(); }
         });
@@ -577,7 +584,10 @@ public class OverlayWindow {
         lp.y = frame.top;
         lp.width = frame.width();
         lp.height = frame.height();
-        if (chrome != null) chrome.setCompact(frame.width() < chrome.dp(210));
+        if (chrome != null) {
+            chrome.setCompact(frame.width() < chrome.dp(210));
+            chrome.setNarrow(frame.width() < chrome.dp(120));
+        }
         scheduleLayout();
     }
 
@@ -834,7 +844,7 @@ public class OverlayWindow {
                 if (!rMoved) return true;
                 float a = aspect();
                 float widthDelta = (dx + a * dy) / (1f + a * a);
-                int minW = Math.min(chrome.dp(160), maxExpandedWidth());
+                int minW = Math.min(chrome.dp(100), maxExpandedWidth());
                 int maxW = maxExpandedWidth();
                 int newW = Math.round(rStartWidth + widthDelta);
                 newW = Math.max(minW, Math.min(maxW, newW));

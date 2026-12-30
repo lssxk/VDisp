@@ -52,11 +52,14 @@ curl -s -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"tap","x":540,"y":1200}'
 | `windows` | — | `{ok, displayId, windows[]}` | 仅窗口列表 |
 | `screenshot` | `display`(默认当前虚拟屏), `max_width`(720), `quality`(80), `path`, `inline` | `{ok, width, height, bytes, ts, path?, jpegBase64?}` | 截图（JPEG） |
 | `dests` | — | `{ok, displays[]}` | 所有 displayId |
-| `quit` | — | `{ok}` | 销毁虚拟屏并退出 daemon |
+| `quit` | — | `{ok}` | 销毁虚拟屏并退出 daemon（小窗顶栏「关闭虚拟屏」按钮也发它） |
 | `rehandshake` | — | `{ok, broadcast, provider}` | 让 daemon 重新推送 Binder |
 
 > 坐标一律以虚拟屏的逻辑像素为准（如 1080×2400）。`tap/swipe/key/text` 在无虚拟屏时返回
 > `{"ok":false,"err":"no virtual display"}`。
+>
+> `launch` / `start` 走 `am start --display <id> -f 0x18000000`（NEW_TASK | MULTIPLE_TASK），
+> App 已在物理屏运行时也会在虚拟屏里新开一个任务。
 
 ## `state` 返回示例
 
@@ -120,6 +123,7 @@ CLASSPATH=/data/local/tmp/vdisp.dex app_process /system/bin com.vdisp.Daemon \
 | `--pkg` | `com.vdisp.app` | App 包名（握手广播/Provider 用） |
 | `--state` | `/data/local/tmp/vdisp_state.json` | 状态落盘文件 |
 | `--auto-exit` | 5000 | owner 死后自动退出延迟 ms（0 = 关闭） |
+| `--no-overlay` | 关（默认自动显示） | 启动时不自动拉起后台小窗；App 控制台经 Shizuku 启动 daemon 时传它（小窗由主界面自己显示） |
 
 ## 端口鉴权（v3.2.0+）
 

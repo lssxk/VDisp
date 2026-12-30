@@ -39,6 +39,17 @@ bash scripts/build_all.sh
 | `app/build/vdisp-app.apk` | App（内含 `assets/vdisp.dex` + `assets/vdisp_start.sh`） |
 | `plugin/build/vdisp_bridge.toolpkg` | Operit 插件包 |
 
+### dsh-go 插件（`vdisp-dshgo/`）
+
+```bash
+cp daemon/build/vdisp.dex vdisp-dshgo/assets/vdisp.dex          # 同步最新 daemon
+cp app/assets/vdisp_start.sh vdisp-dshgo/assets/vdisp_start.sh   # 启动脚本
+(cd vdisp-dshgo && npm pack)   # → vdisp-dshgo/local-vdisp-<version>.tgz
+```
+
+源码：`vdisp-dshgo/lib/index.js`（12 个 `vd_*` 工具 + 状态条 + 「虚拟屏」面板）、`package.json`、`cordis.patch.yml`。
+`assets/` 里的 `vdisp.dex` / `vdisp_start.sh` 随插件分发，需与 daemon 构建保持一致。
+
 ### 签名
 
 `app/build.sh` 默认使用 `app/keystore/debug.jks`（密码 `android`），如果不存在会自动用 `keytool` 生成。

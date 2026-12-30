@@ -59,6 +59,8 @@ public class Daemon {
     static volatile int frameQuality = 75;
     /** 是否允许 Operit 侧（HTTP 18502）调用接口；App 控制台开关控制。 */
     static volatile boolean exposed = true;
+    /** 启动时是否自动拉起后台小窗（App 控制栏启动 daemon 时传 --no-overlay 关闭）。 */
+    static boolean autoOverlayOnStart = true;
 
     static volatile boolean hadOwner = false;
     static volatile boolean ownerAlive = false;
@@ -80,6 +82,7 @@ public class Daemon {
             else if (a.startsWith("--pkg=")) appPkg = a.substring(6);
             else if (a.startsWith("--state=")) stateFile = a.substring(8);
             else if (a.startsWith("--auto-exit=")) autoExitMs = parseInt(a.substring(12), (int) autoExitMs);
+            else if (a.equals("--no-overlay")) autoOverlayOnStart = false;
         }
         if (probeExisting()) {
             log("another vdisp daemon already serving port " + tcpCtrlPort + ", exit");
@@ -107,6 +110,7 @@ public class Daemon {
         // 先把虚拟屏建起来（无 surface；App 连上后 attachSurface 再 setSurface）
         try {
             display.create(w, h, dpi, name, null);
+            if (autoOverlayOnStart) requestOverlayShow();  // 启动即拉起，不打开 App 也能显示小窗
         } catch (Throwable t) {
             log("WARN initial create failed: " + t);
         }
@@ -346,7 +350,9 @@ public class Daemon {
         long now = System.currentTimeMillis();
         if (now - lastOverlayBroadcastAt < 800) return;
         lastOverlayBroadcastAt = now;
-        final boolean needWake = !ownerAlive;
+        // ownerAlive 可能只是 App 主界面在后台活着（无 Surface），广播又会被 ROM 拦，
+        // 所以只有「owner 活着且已经有 Surface」才不用走 am start 唤醒。
+        final boolean needWake = !ownerAlive || display == null || !display.hasSurface();
         new Thread(new Runnable() {
             public void run() {
                 try {
@@ -740,9 +746,10 @@ public class Daemon {
                     if (it != null && it.getComponent() != null) {
                         ComponentName cn = it.getComponent();
                         out = exec("/system/bin/am", "start", "--display", "" + currentDisplayId(),
-                                "-n", cn.flattenToString());
+                                "-f", "0x18000000", "-n", cn.flattenToString());
                     } else {
                         out = exec("/system/bin/am", "start", "--display", "" + currentDisplayId(),
+                                "-f", "0x18000000",
                                 "-a", "android.intent.action.MAIN",
                                 "-c", "android.intent.category.LAUNCHER", "-p", pkg);
                     }
@@ -753,7 +760,7 @@ public class Daemon {
                 case "start":
                     res.put("ok", true);
                     res.put("out", exec("/system/bin/am", "start", "--display", "" + currentDisplayId(),
-                            "-n", req.getString("component")));
+                            "-f", "0x18000000", "-n", req.getString("component")));
                     break;
                 case "ui_dump": {
                     int id = currentDisplayId();

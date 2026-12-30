@@ -65,6 +65,7 @@ public final class WindowChrome {
     public final TextView title;
     public final TextView subtitle;
     public final TextView pill;
+    public final View quitBtn;
     public final View closeBtn;
     public final FrameLayout stage;
     public final TextureView texture;
@@ -80,6 +81,7 @@ public final class WindowChrome {
     private final float density;
     private int mode = MODE_EXPANDED;
     private boolean compact = false;
+    private boolean narrow = false;
     private String subtitleFull = "1080×2400";
     private String subtitleCompact = "1080×2400";
 
@@ -134,6 +136,12 @@ public final class WindowChrome {
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         subtitle.setSingleLine(true);
         titleCol.addView(subtitle);
+
+        // 关闭虚拟屏按钮：固定在「实时」胶囊左侧
+        quitBtn = new GlyphView(context, GlyphView.GLYPH_POWER);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(dp(30), dp(30));
+        qlp.rightMargin = dp(6);
+        header.addView(quitBtn, qlp);
 
         pill = new TextView(context);
         pill.setText("实时");
@@ -255,6 +263,7 @@ public final class WindowChrome {
         expanded.setVisibility(cap ? View.GONE : View.VISIBLE);
         header.setVisibility(exp ? View.VISIBLE : View.GONE);
         pill.setVisibility(exp && !compact ? View.VISIBLE : View.GONE);
+        quitBtn.setVisibility(exp && !compact ? View.VISIBLE : View.GONE);
         corner.setVisibility(exp ? View.VISIBLE : View.GONE);
         miniClose.setVisibility(mini ? View.VISIBLE : View.GONE);
         miniHint.setVisibility(mini ? View.VISIBLE : View.GONE);
@@ -287,8 +296,18 @@ public final class WindowChrome {
     public void setCompact(boolean c) {
         if (compact == c) return;
         compact = c;
-        if (mode == MODE_EXPANDED) pill.setVisibility(c ? View.GONE : View.VISIBLE);
+        if (mode == MODE_EXPANDED) {
+            pill.setVisibility(c ? View.GONE : View.VISIBLE);
+            quitBtn.setVisibility(c ? View.GONE : View.VISIBLE);
+        }
         subtitle.setText(compact ? subtitleCompact : subtitleFull);
+    }
+
+    /** 极窄模式（<120dp）：隐藏副标题，顶栏只保留 状态点 + 标题 + 收起 X，让窗口能缩到最小。 */
+    public void setNarrow(boolean n) {
+        if (narrow == n) return;
+        narrow = n;
+        subtitle.setVisibility(n ? View.GONE : View.VISIBLE);
     }
 
     public void setSubtitle(String text) {
@@ -321,10 +340,11 @@ public final class WindowChrome {
         return g;
     }
 
-    /** 圆形图标按钮（X / 斜向箭头）。 */
+    /** 圆形图标按钮（X / 斜向箭头 / 电源）。 */
     public final class GlyphView extends View {
         public static final int GLYPH_X = 0;
         public static final int GLYPH_ARROW = 1;
+        public static final int GLYPH_POWER = 2;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int glyph;
 
@@ -345,6 +365,7 @@ public final class WindowChrome {
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setColor(INK);
             if (glyph == GLYPH_X) setContentDescription("收起");
+            else if (glyph == GLYPH_POWER) setContentDescription("关闭虚拟屏");
             else setContentDescription("缩放");
         }
 
@@ -354,8 +375,16 @@ public final class WindowChrome {
             c.save();
             c.translate(getWidth() / 2f, getHeight() / 2f);
             c.scale(density, density);
-            paint.setStrokeWidth(glyph == GLYPH_X ? 1.6f : 1.4f);
-            if (glyph == GLYPH_X) {
+            paint.setStrokeWidth(glyph == GLYPH_POWER ? 1.5f : (glyph == GLYPH_X ? 1.6f : 1.4f));
+            if (glyph == GLYPH_POWER) {
+                // 退出图标：门框 + 向右箭头
+                c.drawLine(-4.8f, -4.8f, -4.8f, 4.8f, paint);
+                c.drawLine(-4.8f, -4.8f, -2.0f, -4.8f, paint);
+                c.drawLine(-4.8f, 4.8f, -2.0f, 4.8f, paint);
+                c.drawLine(-2.6f, 0f, 5.2f, 0f, paint);
+                c.drawLine(2.4f, -2.4f, 5.2f, 0f, paint);
+                c.drawLine(2.4f, 2.4f, 5.2f, 0f, paint);
+            } else if (glyph == GLYPH_X) {
                 float s = 4.6f;
                 c.drawLine(-s, -s, s, s, paint);
                 c.drawLine(s, -s, -s, s, paint);

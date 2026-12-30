@@ -27,6 +27,7 @@ VDisp 利用 Android 的 `VirtualDisplay` API，在**不安装任何额外模块
 | **daemon**（`vdisp.dex`） | shell（uid 2000），`app_process` | 创建虚拟屏、注入触控/按键、读控件树、截图；暴露 Binder + TCP + HTTP 三个接口 |
 | **App**（`com.vdisp.app`） | 普通应用（可经 Shizuku 拉起 daemon） | 控制台 + 悬浮小窗 UI（三态：展开 / mini / 胶囊）+ 旋转自适应 |
 | **插件**（`vdisp_bridge.toolpkg`） | Operit ToolPkg | 把 daemon 的 HTTP 接口包装成 12 个 `vd_*` 工具 |
+| **dsh-go 插件**（`vdisp-dshgo/`） | dsh-go 插件（`local-vdisp`） | 同样 12 个 `vd_*` 工具 + 输入框状态条 / 「虚拟屏」面板 |
 
 一句话：**给需要「第二块屏」的人和需要「能看能点的虚拟屏」的 AI 工具准备的。**
 
@@ -36,13 +37,14 @@ VDisp 利用 Android 的 `VirtualDisplay` API，在**不安装任何额外模块
 
 - **真·虚拟屏，不是投屏**：`VirtualDisplay` 独立显示，里面跑的 App 不受主屏干扰。
 - **GPU 直通，零拷贝**：虚拟屏的 `Surface` 直接交给 App 的 `TextureView`，不是「抓帧→解码→重编码」的帧管线，画面 60fps 自然流畅。
-- **悬浮小窗三态**：展开 → 点 X → mini 预览 → 再点 X → 胶囊；点一下又回到展开。暗色玻璃卡片风格，可拖动、可缩放、窄窗口自动紧凑。
+- **悬浮小窗三态**：展开 → 点 X → mini 预览 → 再点 X → 胶囊；点一下又回到展开。暗色玻璃卡片风格，可拖动、可缩放、窄窗口自动紧凑；展开态顶栏有「关闭虚拟屏」按钮（一键 `quit`：销毁虚拟屏并退出 daemon）。
 - **横屏自适应**：虚拟屏内游戏/视频转横屏时，小窗按纵横比重排、画面转正、触控坐标自动补偿。
 - **flags 阶梯**：虚拟屏创建 flags 五级降档，遇到厂商 ROM 的 `SecurityException` 自动退一档重试；刻意不设 `STEAL_TOP_FOCUS_DISABLED`（否则 Android 15–17 横屏应用会卡 4:3）。
 - **AI 友好**：shell 身份的 `UiAutomation` 直接读控件树/截图/设文字，无需用户开启无障碍服务；密码框自动脱敏。
 - **三条通道**：Binder（App 双向）、TCP 18500 JSON 行（脚本）、TCP 18501 帧流（旧版兼容）、HTTP 18502（插件）；三个本机端口都要求固定 64 位 key（HTTP 用 `X-VDisp-Key` 头或 body `key`，TCP 在 JSON 里带 `key` 或连接后先发一行 key），详见 [`docs/api.md`](docs/api.md)。
 - **跨设备自包含**：daemon 的 `vdisp.dex` + 启动脚本打包在 APK 的 assets 里，App 自己释放到 `/data/local/tmp` 并启动，不依赖任何外部目录。
 - **可一键关闭接口**：控制台一个开关就能把 HTTP 18502 接口关闭（返回 403），Binder/TCP 不受影响。
+- **不打开 App 也能显示小窗**：AI / 插件 `create` 虚拟屏后，daemon 通过 `am start` 拉起透明入口 `OverlayStarter`，由后台 `OverlayService` 挂上 Surface（无前台服务通知）——不用先开控制台。
 
 ---
 
@@ -97,6 +99,10 @@ bash app/build.sh       # → app/build/vdisp-app.apk（自动把 dex + 启动�
 bash plugin/build.sh    # → plugin/build/vdisp_bridge.toolpkg
 # 或一步到位：
 bash scripts/build_all.sh
+
+# dsh-go 插件（可选）：同步最新 dex 后 npm 打包
+cp daemon/build/vdisp.dex vdisp-dshgo/assets/vdisp.dex
+(cd vdisp-dshgo && npm pack)   # → vdisp-dshgo/local-vdisp-3.2.x.tgz
 ```
 
 构建脚本默认在 `~/vdisp/tc` 找工具链（`pf/android-35/android.jar`、`bt/android-14/`），
@@ -125,6 +131,11 @@ adb shell chmod 755 /data/local/tmp/vdisp_start.sh
 adb shell nohup sh /data/local/tmp/vdisp_start.sh --w=1080 --h=2400 --dpi=480 \
     >> /data/local/tmp/vdisp.log 2>&1 &
 ```
+
+插件（按需装一个或都装）：
+
+- Operit：导入 `plugin/build/vdisp_bridge.toolpkg`；
+- dsh-go：把 `vdisp-dshgo/` 拷到 dsh-go 的插件目录，再 `dsh plugin --profile web add <路径>`（见 [`vdisp-dshgo/README.md`](vdisp-dshgo/README.md)）。
 
 ### 4. 用 AI / 脚本控制
 
@@ -198,13 +209,16 @@ VDisp/
 │   ├── src/com/vdisp/app/       控制台 + 悬浮小窗 + 握手 + 客户端
 │   │   ├── OverlayService.java  后台小窗服务（无通知，挂 Surface）
 │   │   └── OverlayStarter.java  透明入口（shell 拉起 OverlayService）
-│   ├── res/                     字符串 / 无障碍配置
+│   ├── res/                     字符串 / 无障碍配置 / 图标（drawable/ic_launcher.png）
 │   ├── assets/vdisp_start.sh    daemon 启动脚本（随 APK 分发）
 │   ├── libs/                    Shizuku API 4 个 jar（MIT）
 │   └── build.sh                 aapt2 + javac + d8 + apksigner
 ├── plugin/                      Operit ToolPkg 插件（薄工具层）
 │   ├── manifest.json / main.js
 │   └── packages/vdisp_tools.js  12 个 vd_* 工具
+├── vdisp-dshgo/                 dsh-go 插件（local-vdisp：12 个 vd_* 工具 + 状态条/面板）
+│   ├── package.json / cordis.patch.yml / lib/index.js
+│   └── assets/                  vdisp.dex + vdisp_start.sh（随插件分发的 daemon 副本）
 ├── scripts/build_all.sh         一键构建
 └── tools/
     ├── vd.py                    零依赖 Python 客户端
@@ -265,8 +279,8 @@ VDisp 需要 elevated（shell）权限才能工作，并使用 Android 的隐藏
 VDisp is an on-device virtual display toolkit for Android: a shell-identity daemon (uid 2000,
 `app_process`) that creates a `VirtualDisplay`, injects touch/key events and reads the view tree,
 plus a standalone app that shows the display in a draggable three-state overlay window and talks
-to the daemon over Binder, TCP and HTTP. A thin Operit ToolPkg exposes the HTTP API as 12 `vd_*`
-AI tools. The daemon is bundled inside the APK assets, so it works on any device that can run a
+to the daemon over Binder, TCP and HTTP. A thin Operit ToolPkg (and a dsh-go plugin in
+`vdisp-dshgo/`) exposes the HTTP API as 12 `vd_*` AI tools. The daemon is bundled inside the APK assets, so it works on any device that can run a
 process as shell (via Shizuku or adb).
 
 Licensed under AGPL-3.0 because two daemon files are derived from Operit2 (AGPL-3.0).

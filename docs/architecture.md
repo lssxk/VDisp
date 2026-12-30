@@ -20,13 +20,14 @@
     │ TCP 18500      │ HTTP 18502                          │ ContentProvider.call
     │ JSON line      │ JSON POST /cmd                      │ 或 广播
     ▼                ▼                                      │
-  vd.py / 脚本    Operit ToolPkg 插件（12 个 vd_* 工具）━━━━━┘（握手，仅推送 Binder）
+  vd.py / 脚本    Operit ToolPkg / dsh-go 插件（12 个 vd_* 工具）━━┘（握手，仅推送 Binder）
 ```
 
 - **daemon** 以 shell（uid 2000）身份通过 `app_process` 运行，拥有创建 `VirtualDisplay`、
   `injectInputEvent`、`UiAutomation` 等需要的权限。它**不是安装的 App**，是一个 dex。
 - **App** 是普通安装的应用：控制台 + 悬浮小窗 + Binder 客户端。
-- **插件** 是一层薄封装，把 daemon 的 HTTP 接口包装成 12 个 `vd_*` 工具。
+- **插件** 是一层薄封装，把 daemon 的 HTTP 接口包装成 12 个 `vd_*` 工具；
+  Operit 版在 `plugin/`，dsh-go 版在 `vdisp-dshgo/`（另带输入框状态条与「虚拟屏」面板）。
 
 ## 2. 画面链路（GPU 直通，零拷贝）
 

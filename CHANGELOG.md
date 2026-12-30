@@ -2,6 +2,51 @@
 
 本项目用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [3.2.2] — 2026-12-30
+
+### 新增
+- **小窗顶栏「关闭虚拟屏」按钮**：展开态顶栏在「实时」胶囊左侧新增关闭按钮，
+  点击后摘下 Surface、向 daemon 发 `quit`（销毁虚拟屏并退出 daemon）、收起小窗。
+  图标为自绘「门框 + 向右箭头」退出图标。
+- **App 图标**：新增 `res/drawable/ic_launcher.png`（圆角方形，四角底图透明），
+  Manifest 配置 `android:icon` / `android:roundIcon`。
+- 小窗状态调整：紧凑宽度（<210dp）隐藏「实时」与关闭按钮；极窄（<120dp）隐藏副标题；
+  展开态最小宽度 160dp → 100dp，最小宽度时顶栏仅剩「状态点 + 虚拟屏 + X」紧挨。
+- 版本号统一升至 **3.2.2**（App `versionCode 4`）。
+- **dsh-go 插件源码并入仓库**：新增 `vdisp-dshgo/`（`package.json` / `lib/index.js` / `cordis.patch.yml` /
+  `assets/vdisp.dex` / `assets/vdisp_start.sh`），版本 3.2.2。
+
+### 修复
+- **控制栏启动 daemon 后点「在物理屏 0 显示小窗」出现两个小窗**：daemon 启动时用
+  `am start OverlayStarter` 唤起透明入口，会让主界面短暂 `onPause`（`sForeground=false`），
+  OverlayStarter 误判主界面不在前台而拉起后台 `OverlayService` 小窗，随后主界面自己再显示
+  小窗就会叠加。现在 `isForegroundActive()` 增加 800ms 宽限（透明入口短暂盖住仍视为前台）。
+- **控制栏「启动 daemon」不再自动拉起小窗**：daemon 新增 `--no-overlay` 启动参数，
+  App 通过 Shizuku 启动 daemon 时带上它，启动时只建虚拟屏、不自动显示小窗；
+  其他渠道（插件/脚本）启动 daemon 仍保持默认自动显示小窗。
+- **AI 拉起后台小窗后再点「在物理屏 0 显示小窗」出现两个小窗**：`OverlayService.shutdownIfRunning()`
+  只在 `MainActivity.onCreate()` 调用，App 进程还活着时回到界面只走 `onResume()`，后台小窗没收掉。
+  现在 `onResume()` 与 `doShowOverlay()` 也会收掉后台小窗；并在 `OverlayService.onStartCommand`
+  重置 `destroyed`，确保被收起后仍可再次由 AI 拉起。
+
+## [3.2.1] — 2026-12-30
+
+### 修复
+- **不打开 App 时小窗不显示**：`requestOverlayShow()` 原先只在 `!ownerAlive` 时才用
+  `am start` 拉起透明 `OverlayStarter`；App 进程在后台活着（owner 存活）但没有 Surface 时
+  只走广播，又会被 vivo 等 ROM 拦截，小窗永远不出现。
+  现在只要当前没有 Surface 就走 `am start` 唤醒。
+- daemon 启动时的初始 `create` 也会调用 `requestOverlayShow()`（之前只有 `create` /
+  `show_overlay` 命令会），daemon 一启动小窗就自动出来。
+- **虚拟屏启动应用落到物理屏**：`launch` / `start` 的 `am start` 增加
+  `-f 0x18000000`（NEW_TASK|MULTIPLE_TASK），App 已在别的屏运行时也强制在虚拟屏新开任务
+  （此前只把 intent 交给旧实例，"delivered to currently running top-most instance"）。
+- **主界面显示「未连接 / 未创建」**：`MainActivity.onResume()` 在 `VdClient` 已连接时
+  主动同步 `connected` 与 `state`（监听器是后加的，不会再次收到连接回调）。
+- `OverlayStarter` 在主界面处于前台时直接结束，避免和主界面的小窗重复。
+- 版本号全部统一为 **3.2.1**：App `versionName`（`versionCode 3`）、
+  Operit 插件、dsh-go 插件（`package.json` 与 tgz 文件名）。
+
 ## [3.2.0] — 2026-12-30
 
 ### 新增

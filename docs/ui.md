@@ -13,13 +13,14 @@ EXPANDED 展开  ──点 X──▶  MINI 小窗  ──点小 X──▶  CAP
 
 | 状态 | 尺寸 | 内容 |
 |---|---|---|
-| **EXPANDED** | 宽 = min(0.68×可用宽, 按纵横比能放下的最大宽)；高 = 44dp 顶栏 + 宽×纵横比 | 顶栏（状态点 + 「虚拟屏」/副标题 + 「实时」胶囊 + X）+ 画面区 + 右下角缩放手柄 |
+| **EXPANDED** | 宽 = min(0.68×可用宽, 按纵横比能放下的最大宽)；高 = 44dp 顶栏 + 宽×纵横比 | 顶栏（状态点 + 「虚拟屏」/副标题 + 「关闭虚拟屏」按钮 + 「实时」胶囊 + X）+ 画面区 + 右下角缩放手柄 |
 | **MINI** | 宽 96dp，高 = 宽×纵横比 | 只剩实时画面 + 右上角小 X（→胶囊）+ 底部「点此展开」 |
 | **CAPSULE** | 104×36dp 药丸 | 状态点 + 「虚拟屏」，点按展开 |
 
 - 三态切换动画：280ms `PathInterpolator(0.22, 1, 0.36, 1)`（float 动画过于复杂时可合成）。
 - 顶栏可拖动窗口；MINI / CAPSULE 也可拖动；右下角手柄缩放（保持纵横比，锚定左上角）。
-- 窄窗口（宽 < 210dp）自动紧凑：隐藏「实时」胶囊、副标题去掉 `@dpi`。
+- 窄窗口（宽 < 210dp）自动紧凑：隐藏「实时」胶囊与「关闭虚拟屏」按钮、副标题去掉 `@dpi`；极窄（宽 < 120dp）再隐藏副标题；展开态最小宽度 100dp。
+- **顶栏「关闭虚拟屏」按钮**（「实时」胶囊左侧，自绘「门框 + 向右箭头」图标）：点击后 `detachSurface()` → 向 daemon 发 `{"cmd":"quit"}`（销毁虚拟屏并退出 daemon）→ 收起小窗；主界面（`MainActivity.onCloseRequested`）与后台 `OverlayService` 两条路径行为一致。
 
 ## 2. 颜色（暗色玻璃色板）
 
@@ -72,6 +73,7 @@ daemon 在 `state` 里返回物理屏的旋转与模式宽高（`physRotation/ph
 - **⑤ 隐藏小窗**：只是把窗口变 `INVISIBLE`，虚拟屏与里面的 App 继续运行，再点 ④/④b 即可重新显示。
 - **⑦ 关闭小窗**：同时 `detachSurface()` + `overlay.destroy()` + 向 daemon 发 `{"cmd":"destroy"}`，
   虚拟屏被销毁，里面的 App 退出。
+- **顶栏「关闭虚拟屏」按钮**：走更彻底的 `quit` —— `detachSurface()` + `{"cmd":"quit"}`，销毁虚拟屏并退出 daemon（小窗同时收起）。
 - `statePoller` 每 1.5s 查一次 `state`：若 `displayId >= 0` 但无 Surface，则自动重新 `attachSurface`；
   若 `displayId < 0`（虚拟屏已不存在）则不会自动重建。
 - 控制台使用单实例（`sActive`）：如果因 `am start` / 启动器各开了一个 `MainActivity`，

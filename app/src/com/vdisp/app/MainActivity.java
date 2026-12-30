@@ -67,10 +67,15 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
     /** 当前活跃的 MainActivity（单实例：避免多个实例各建一个 OverlayWindow，导致 ⑦ 关掉的是空壳）。 */
     private static MainActivity sActive;
     private static volatile boolean sForeground = false;
+    private static volatile long sLastForegroundAt = 0;
 
     /** 主界面是否在前台（后台小窗服务据此避免重复显示小窗）。 */
     public static boolean isForegroundActive() {
-        return sActive != null && sForeground;
+        if (sActive == null) return false;
+        if (sForeground) return true;
+        // daemon 用 am start 拉起透明 OverlayStarter 时会让主界面短暂 onPause，
+        // 800ms 宽限内仍视为前台，避免误判后拉起后台小窗、与主界面小窗叠加。
+        return android.os.SystemClock.uptimeMillis() - sLastForegroundAt < 800;
     }
 
     @Override
@@ -354,6 +359,27 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
         });
     }
 
+    @Override
+    public void onCloseRequested() {
+        // 顶栏关闭按钮：关闭虚拟屏并断开 daemon（quit 会销毁虚拟屏后退出进程）
+        try { if (VdClient.get().isConnected()) VdClient.get().detachSurface(); } catch (Throwable t) { /* ignore */ }
+        overlay.destroy();
+        vdId = -1;
+        refreshStatus();
+        bg(new Runnable() {
+            public void run() {
+                try { if (VdClient.get().isConnected()) VdClient.get().exec("{\"cmd\":\"quit\"}"); } catch (Throwable t) { /* ignore */ }
+                try { VdClient.get().clearRemote(); } catch (Throwable t) { /* ignore */ }
+                ui.post(new Runnable() {
+                    public void run() {
+                        log("已关闭虚拟屏并退出 daemon");
+                        refreshStatus();
+                    }
+                });
+            }
+        });
+    }
+
     /** 选 App 启动到虚拟屏：列已安装的可启动 App。 */
     private void showAppPicker() {
         if (!VdClient.get().isConnected()) {
@@ -600,6 +626,9 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
     protected void onResume() {
         super.onResume();
         sForeground = true;
+        sLastForegroundAt = android.os.SystemClock.uptimeMillis();
+        // 回到主界面时收掉 AI 拉起的后台小窗，避免与主界面小窗重复
+        OverlayService.shutdownIfRunning();
         refreshStatus();
         // 若 Binder 还没连上，主动通过 TCP 18500 让 daemon 重推一次 endpoint
         if (!VdClient.get().isConnected()) {
@@ -608,6 +637,27 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
                     try {
                         DaemonBridge.request(new JSONObject().put("cmd", "rehandshake"));
                     } catch (Throwable t) { /* daemon 没起就算了 */ }
+                }
+            });
+        } else {
+            // 已连接时新加的 listener 不会再收到回调：主动同步 connected 与虚拟屏状态，
+            // 否则重新打开主界面会显示「未连接 / 未创建」。
+            connected = true;
+            bg(new Runnable() {
+                public void run() {
+                    try {
+                        String s = VdClient.get().exec("{\"cmd\":\"state\"}");
+                        JSONObject o = new JSONObject(s);
+                        if (o.optBoolean("ok", false)) {
+                            vdId = o.optInt("displayId", vdId);
+                            vw = o.optInt("w", vw);
+                            vh = o.optInt("h", vh);
+                            vdpi = o.optInt("dpi", vdpi);
+                        }
+                    } catch (Throwable t) { /* ignore */ }
+                    ui.post(new Runnable() {
+                        public void run() { refreshStatus(); }
+                    });
                 }
             });
         }
@@ -713,6 +763,8 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
             log("缺少悬浮窗权限，请先点 ①");
             return;
         }
+        // 先收掉 AI 拉起的后台小窗，避免两个小窗叠在一起
+        OverlayService.shutdownIfRunning();
         if (!VdClient.get().isConnected()) {
             log("daemon 未连接（先启动 daemon）");
             return;
@@ -930,7 +982,7 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
                             + "mv -f $D/vdisp_start.sh.new $D/vdisp_start.sh; "
                             + "chmod 755 $D/vdisp_start.sh 2>/dev/null; "
                             + "nohup sh $D/vdisp_start.sh --w=" + sizeW() + " --h=" + sizeH()
-                            + " --dpi=" + sizeDpi() + " >> $D/vdisp.log 2>&1 & "
+                            + " --dpi=" + sizeDpi() + " --no-overlay >> $D/vdisp.log 2>&1 & "
                             + "echo $! > $D/vdisp.pid; echo started pid=$(cat $D/vdisp.pid)";
                     ShizukuRemoteProcess p = Shizuku.newProcess(new String[]{"sh", "-c", script}, null, "/data/local/tmp");
                     java.io.InputStream is = p.getInputStream();

@@ -96,6 +96,14 @@ public class OverlayService extends Service implements OverlayWindow.Listener, V
             stopSelf();
             return START_NOT_STICKY;
         }
+        // 之前被 stopSelf 收起过（如主界面 onResume 收掉后台小窗）但实例尚未销毁：重置以便重新显示
+        if (destroyed) {
+            destroyed = false;
+            if (overlay == null) {
+                overlay = new OverlayWindow(this);
+                overlay.setListener(this);
+            }
+        }
         int d = intent == null ? OverlayWindow.PHYSICAL_DISPLAY_MAIN
                 : intent.getIntExtra(EXTRA_DISPLAY, OverlayWindow.PHYSICAL_DISPLAY_MAIN);
         targetDisplay = (d == OverlayWindow.PHYSICAL_DISPLAY_SECONDARY)
@@ -210,6 +218,24 @@ public class OverlayService extends Service implements OverlayWindow.Listener, V
 
     @Override
     public void onModeChanged(int mode) { }
+
+    @Override
+    public void onCloseRequested() {
+        // 顶栏关闭按钮：关闭虚拟屏并断开 daemon（quit 会销毁虚拟屏后退出进程）
+        new Thread(new Runnable() {
+            public void run() {
+                try { if (overlay != null && overlay.isShowing()) VdClient.get().detachSurface(); } catch (Throwable t) { /* ignore */ }
+                try { VdClient.get().exec("{\"cmd\":\"quit\"}"); } catch (Throwable t) { /* ignore */ }
+                try { VdClient.get().clearRemote(); } catch (Throwable t) { /* ignore */ }
+                ui.post(new Runnable() {
+                    public void run() {
+                        stopAndDestroy();
+                        stopSelf();
+                    }
+                });
+            }
+        }, "vdisp-overlay-close").start();
+    }
 
     private void stopAndDestroy() {
         if (destroyed) return;

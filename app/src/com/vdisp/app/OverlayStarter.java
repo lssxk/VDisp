@@ -15,6 +15,8 @@ public class OverlayStarter extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 主界面在前台时由主界面自己管理小窗，避免两个悬浮窗叠加
+        if (MainActivity.isForegroundActive()) { finish(); return; }
         int display = getIntent() == null
                 ? OverlayWindow.PHYSICAL_DISPLAY_MAIN
                 : getIntent().getIntExtra(VdIpc.EXTRA_DISPLAY, OverlayWindow.PHYSICAL_DISPLAY_MAIN);

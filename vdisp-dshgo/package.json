@@ -1,0 +1,33 @@
+{
+  "name": "local-vdisp",
+  "version": "3.2.2",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0"
+  },
+  "dshGo": {
+    "v": 1,
+    "title": { "zh": "虚拟屏", "en": "Virtual Display" },
+    "icon": "computer",
+    "contributes": {
+      "composer.strip": [
+        { "id": "vd-status", "icon": "computer", "panel": "vdisp" }
+      ],
+      "panels": [
+        {
+          "id": "vdisp",
+          "title": "虚拟屏",
+          "icon": "computer",
+          "placement": ["chat.panel", "session.tab", "features"]
+        }
+      ]
+    }
+  }
+}
