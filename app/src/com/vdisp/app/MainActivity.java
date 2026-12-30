@@ -66,6 +66,12 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
 
     /** 当前活跃的 MainActivity（单实例：避免多个实例各建一个 OverlayWindow，导致 ⑦ 关掉的是空壳）。 */
     private static MainActivity sActive;
+    private static volatile boolean sForeground = false;
+
+    /** 主界面是否在前台（后台小窗服务据此避免重复显示小窗）。 */
+    public static boolean isForegroundActive() {
+        return sActive != null && sForeground;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +85,8 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
             try { old.finish(); } catch (Throwable t) { /* ignore */ }
         }
         sActive = this;
+        // 打开主界面后收掉 AI 拉起的后台小窗，避免两个悬浮窗叠加
+        OverlayService.shutdownIfRunning();
         setContentView(buildUi());
 
         overlay = new OverlayWindow(this);
@@ -86,7 +94,7 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
         sizeMode = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SIZE, SIZE_MAIN);
         exposeOn = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_EXPOSE, true);
 
-        VdClient.get().setListener(this);
+        VdClient.get().addListener(this);
         registerEndpointReceiver();
         initShizuku();
         handleIntent();
@@ -591,6 +599,7 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
     @Override
     protected void onResume() {
         super.onResume();
+        sForeground = true;
         refreshStatus();
         // 若 Binder 还没连上，主动通过 TCP 18500 让 daemon 重推一次 endpoint
         if (!VdClient.get().isConnected()) {
@@ -605,12 +614,19 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
     }
 
     @Override
+    protected void onPause() {
+        sForeground = false;
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         unregisterEndpointReceiver();
         if (sActive == this) {
             sActive = null;
-            VdClient.get().setListener(null);
+            sForeground = false;
+            VdClient.get().removeListener(this);
         }
         if (overlay != null) overlay.shutdown();
     }

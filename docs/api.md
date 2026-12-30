@@ -121,6 +121,21 @@ CLASSPATH=/data/local/tmp/vdisp.dex app_process /system/bin com.vdisp.Daemon \
 | `--state` | `/data/local/tmp/vdisp_state.json` | 状态落盘文件 |
 | `--auto-exit` | 5000 | owner 死后自动退出延迟 ms（0 = 关闭） |
 
+## 端口鉴权（v3.2.0+）
+
+三个本机端口都要求固定 64 位 key（常量在 `shared/src/com/vdisp/ipc/VdIpc.java` 的 `API_KEY`，
+与 dsh-go / Operit 插件、`vd.py` 保持一致）：
+
+| 端口 | 协议 | 带 key 方式 |
+|---|---|---|
+| 18500 | TCP ctrl，行 JSON | JSON 里加 `"key":"<64位>"` |
+| 18501 | TCP frames | 连上后先发一行 `<64位key>`（或 `{"key":"..."}`），再读 `[4字节长度][JPEG]` |
+| 18502 | HTTP `/cmd`、`/state`、`/ping` | 请求头 `X-VDisp-Key: <64位>`，或 POST body 的 JSON 里带 `"key"` |
+
+不匹配时：HTTP 返回 `401 {"ok":false,"err":"unauthorized (bad or missing key)"}`；
+TCP 18500 返回 `{"ok":false,"err":"unauthorized (bad or missing key)"}` 并断开；
+TCP 18501 不发帧直接断开。
+
 ## 插件工具（`vd_*`）
 
 | 工具 | 对应命令 |
@@ -136,6 +151,9 @@ CLASSPATH=/data/local/tmp/vdisp.dex app_process /system/bin com.vdisp.Daemon \
 | `vd_launch` | `launch` |
 | `vd_ui_dump` | `ui_dump` |
 | `vd_screenshot` | `screenshot` |
-| `vd_overlay` | 提示：小窗由 App 端控制 |
+| `vd_overlay` | `show_overlay` / `hide_overlay`（后台小窗显示/收起） |
 
-插件本质：`Tools.Network.httpPost("http://127.0.0.1:18502/cmd", JSON.stringify(req))`。
+插件本质：`POST http://127.0.0.1:18502/cmd`，JSON body 带固定 `key`（或请求头 `X-VDisp-Key`）。
+
+`create` 且虚拟屏没有 Surface 时，daemon 会自动通知 App 后台显示悬浮小窗（`SHOW_OVERLAY`；
+进程未活时用 `am start` 拉起透明入口），所以 AI 创建虚拟屏后不需要先打开 VDisp 主界面。

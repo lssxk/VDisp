@@ -20,11 +20,25 @@ public class VdBridgeReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null || !VdIpc.ACTION_SERVER_READY.equals(intent.getAction())) return;
-        Bundle endpoint = intent.getBundleExtra(VdIpc.EXTRA_ENDPOINT);
-        if (endpoint == null) return;
-        IBinder binder = endpoint.getBinder(VdIpc.EXTRA_SERVER);
-        if (binder == null) return;
-        VdClient.get().setRemote(binder);
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (VdIpc.ACTION_SERVER_READY.equals(action)) {
+            Bundle endpoint = intent.getBundleExtra(VdIpc.EXTRA_ENDPOINT);
+            if (endpoint == null) return;
+            IBinder binder = endpoint.getBinder(VdIpc.EXTRA_SERVER);
+            if (binder == null) return;
+            VdClient.get().setRemote(binder);
+            return;
+        }
+        if (VdIpc.ACTION_SHOW_OVERLAY.equals(action)) {
+            // 主界面在前台时由 MainActivity 自己显示小窗，避免重复窗口
+            if (MainActivity.isForegroundActive()) return;
+            int display = intent.getIntExtra(VdIpc.EXTRA_DISPLAY, OverlayWindow.PHYSICAL_DISPLAY_MAIN);
+            OverlayService.requestShow(context, display);
+            return;
+        }
+        if (VdIpc.ACTION_HIDE_OVERLAY.equals(action)) {
+            OverlayService.requestHide();
+        }
     }
 }

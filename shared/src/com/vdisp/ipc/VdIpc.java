@@ -33,5 +33,19 @@ public final class VdIpc {
     public static final String EXTRA_ENDPOINT = "endpoint";
     public static final String EXTRA_SERVER = "server";
 
+    /**
+     * 固定的 64 位 API key：daemon 的 18500 / 18501 / 18502 三个本机端口都校验，
+     * 插件请求需带同一 key（HTTP 用 X-VDisp-Key 头，TCP 用 JSON 的 key 字段 / 首行 key）。
+     * 与 dsh-go / Operit 插件里的 VDISP_KEY 一致，改动需同步。
+     */
+    public static final String API_KEY = "c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec";
+    public static final String HEADER_KEY = "X-VDisp-Key";
+
+    /** daemon → App：有虚拟屏需要显示小窗（后台服务自动拉起 OverlayWindow，不打开 MainActivity）。 */
+    public static final String ACTION_SHOW_OVERLAY = "com.vdisp.app.SHOW_OVERLAY";
+    /** daemon → App：虚拟屏已销毁，收起后台小窗。 */
+    public static final String ACTION_HIDE_OVERLAY = "com.vdisp.app.HIDE_OVERLAY";
+    public static final String EXTRA_DISPLAY = "display";
+
     private VdIpc() {}
 }

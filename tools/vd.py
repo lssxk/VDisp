@@ -28,9 +28,13 @@ import time
 
 CTRL_PORT = 18500
 FRAMES_PORT = 18501
+API_KEY = "c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec"
 
 
 def req(obj, port=CTRL_PORT, timeout=20):
+    if isinstance(obj, dict) and "key" not in obj:
+        obj = dict(obj)
+        obj["key"] = API_KEY
     s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
     try:
         s.sendall((json.dumps(obj) + "\n").encode("utf-8"))
@@ -46,10 +50,11 @@ def req(obj, port=CTRL_PORT, timeout=20):
 
 
 def grab_frame(port=FRAMES_PORT, timeout=8):
-    """读一帧 [4字节大端长度][JPEG]。daemon 会给新连上的客户端补发最近一帧。"""
+    """读一帧 [4字节大端长度][JPEG]。18501 需要先发一行 key；daemon 会给新连上的客户端补发最近一帧。"""
     s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
     s.settimeout(timeout)
     try:
+        s.sendall((API_KEY + "\n").encode("utf-8"))
         hdr = b""
         while len(hdr) < 4:
             d = s.recv(4 - len(hdr))

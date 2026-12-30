@@ -58,6 +58,8 @@ public final class DaemonBridge {
             s.connect(new InetSocketAddress(HOST, port), timeoutMs);
             s.setSoTimeout(timeoutMs);
             s.setTcpNoDelay(true);
+            // 18500 端口固定 key 鉴权（与 daemon / 插件一致）
+            if (!req.has("key")) req.put("key", com.vdisp.ipc.VdIpc.API_KEY);
             OutputStream os = s.getOutputStream();
             os.write((req.toString() + "\n").getBytes(StandardCharsets.UTF_8));
             os.flush();

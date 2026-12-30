@@ -68,6 +68,7 @@ final class HttpApi {
             String method = requestLine.length > 0 ? requestLine[0] : "";
             String path = requestLine.length > 1 ? requestLine[1] : "/";
             int contentLength = 0;
+            String headerKey = "";
             for (int i = 1; i < lines.length; i++) {
                 int idx = lines[i].indexOf(':');
                 if (idx > 0) {
@@ -75,6 +76,8 @@ final class HttpApi {
                     String v = lines[i].substring(idx + 1).trim();
                     if (k.equalsIgnoreCase("Content-Length")) {
                         try { contentLength = Integer.parseInt(v); } catch (Exception e) { contentLength = 0; }
+                    } else if (k.equalsIgnoreCase(com.vdisp.ipc.VdIpc.HEADER_KEY)) {
+                        headerKey = v;
                     }
                 }
             }
@@ -91,6 +94,16 @@ final class HttpApi {
 
             if ("OPTIONS".equalsIgnoreCase(method)) {
                 respondOptions(out);
+                return;
+            }
+            String effectiveKey = headerKey;
+            if (!com.vdisp.ipc.VdIpc.API_KEY.equals(effectiveKey) && bodyText.startsWith("{")) {
+                try {
+                    effectiveKey = new org.json.JSONObject(bodyText).optString("key", "");
+                } catch (Throwable t) { /* ignore */ }
+            }
+            if (!com.vdisp.ipc.VdIpc.API_KEY.equals(effectiveKey)) {
+                respond(out, 401, "{\"ok\":false,\"err\":\"unauthorized (bad or missing key)\"}");
                 return;
             }
             if (!Daemon.exposed) {
@@ -118,8 +131,9 @@ final class HttpApi {
     private static void respond(OutputStream out, int code, String json) throws Exception {
         byte[] data = (json == null ? "{}" : json).getBytes(StandardCharsets.UTF_8);
         String status = code == 200 ? "200 OK" : (code == 400 ? "400 Bad Request"
+                : (code == 401 ? "401 Unauthorized"
                 : (code == 403 ? "403 Forbidden"
-                : (code == 404 ? "404 Not Found" : (code == 413 ? "413 Payload Too Large" : code + " Error"))));
+                : (code == 404 ? "404 Not Found" : (code == 413 ? "413 Payload Too Large" : code + " Error")))));
         String head = "HTTP/1.1 " + status + "\r\n"
                 + "Content-Type: application/json; charset=utf-8\r\n"
                 + "Content-Length: " + data.length + "\r\n"
@@ -134,7 +148,7 @@ final class HttpApi {
         String head = "HTTP/1.1 204 No Content\r\n"
                 + "Access-Control-Allow-Origin: *\r\n"
                 + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-                + "Access-Control-Allow-Headers: Content-Type\r\n"
+                + "Access-Control-Allow-Headers: Content-Type, X-VDisp-Key\r\n"
                 + "Content-Length: 0\r\n"
                 + "Connection: close\r\n\r\n";
         out.write(head.getBytes(StandardCharsets.ISO_8859_1));

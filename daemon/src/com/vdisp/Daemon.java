@@ -147,7 +147,8 @@ public class Daemon {
             s = new Socket();
             s.connect(new java.net.InetSocketAddress("127.0.0.1", tcpCtrlPort), 600);
             s.setSoTimeout(600);
-            s.getOutputStream().write("{\"cmd\":\"ping\"}\n".getBytes(StandardCharsets.UTF_8));
+            s.getOutputStream().write(("{\"cmd\":\"ping\",\"key\":\"" + VdIpc.API_KEY + "\"}\n")
+                    .getBytes(StandardCharsets.UTF_8));
             s.getOutputStream().flush();
             byte[] buf = new byte[128];
             int n = s.getInputStream().read(buf);
@@ -307,7 +308,18 @@ public class Daemon {
             endpoint.putBinder(VdIpc.EXTRA_SERVER, server);
             Intent intent = new Intent(VdIpc.ACTION_SERVER_READY);
             intent.setPackage(appPkg);
+            intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
             intent.putExtra(VdIpc.EXTRA_ENDPOINT, endpoint);
+            return broadcastToApp(intent);
+        } catch (Throwable t) {
+            log("sendEndpointBroadcast err: " + t);
+            return false;
+        }
+    }
+
+    /** 通用：以 shell 身份给 App 发广播（App 的接收器要求发送方持 DUMP，shell 满足）。 */
+    private static boolean broadcastToApp(Intent intent) {
+        try {
             Object am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
             Method m = Class.forName("android.app.IActivityManager").getMethod("broadcastIntent",
                     Class.forName("android.app.IApplicationThread"), Intent.class, String.class,
@@ -322,9 +334,64 @@ public class Daemon {
                     null, -1, null, false, false, userId);
             return result == 0;
         } catch (Throwable t) {
-            log("sendEndpointBroadcast err: " + t);
+            log("broadcastToApp err: " + t);
             return false;
         }
+    }
+
+    private static volatile long lastOverlayBroadcastAt = 0;
+
+    /** 通知 App 后台显示小窗（不打开 MainActivity）。 */
+    static void requestOverlayShow() {
+        long now = System.currentTimeMillis();
+        if (now - lastOverlayBroadcastAt < 800) return;
+        lastOverlayBroadcastAt = now;
+        final boolean needWake = !ownerAlive;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    Intent intent = new Intent(VdIpc.ACTION_SHOW_OVERLAY);
+                    intent.setPackage(appPkg);
+                    intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+                    intent.putExtra(VdIpc.EXTRA_DISPLAY, 0);
+                    boolean ok = broadcastToApp(intent);
+                    log("requestOverlayShow broadcast -> " + ok);
+                } catch (Throwable t) {
+                    log("requestOverlayShow broadcast err: " + t);
+                }
+                // 进程未活（或 ROM 拦截后台广播自启动，如 vivo）→ 用 am start 透明入口唤醒
+                if (needWake) {
+                    try {
+                        String out = exec("/system/bin/am", "start",
+                                "-n", appPkg + "/.OverlayStarter",
+                                "--user", "0",
+                                "-f", "0x10000020",
+                                "--activity-no-animation",
+                                "--activity-exclude-from-recents",
+                                "--ei", VdIpc.EXTRA_DISPLAY, "0");
+                        log("requestOverlayShow am start -> " + out);
+                    } catch (Throwable t) {
+                        log("requestOverlayShow am start err: " + t);
+                    }
+                }
+            }
+        }, "vdisp-show-overlay").start();
+    }
+
+    /** 通知 App 收起后台小窗。 */
+    static void requestOverlayHide() {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    Intent intent = new Intent(VdIpc.ACTION_HIDE_OVERLAY);
+                    intent.setPackage(appPkg);
+                    intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+                    broadcastToApp(intent);
+                } catch (Throwable t) {
+                    log("requestOverlayHide err: " + t);
+                }
+            }
+        }, "vdisp-hide-overlay").start();
     }
 
     /** 备用：ContentResolver.call 到 App 的 VdBridgeProvider。 */
@@ -369,6 +436,13 @@ public class Daemon {
                 if (line.isEmpty()) continue;
                 String resp;
                 try {
+                    JSONObject req = new JSONObject(line);
+                    if (!VdIpc.API_KEY.equals(req.optString("key", ""))) {
+                        resp = "{\"ok\":false,\"err\":\"unauthorized (bad or missing key)\"}";
+                        os.write((resp + "\n").getBytes(StandardCharsets.UTF_8));
+                        os.flush();
+                        break;
+                    }
                     resp = exec(line);
                 } catch (Throwable t) {
                     resp = "{\"ok\":false,\"err\":" + JSONObject.quote(String.valueOf(t)) + "}";
@@ -404,7 +478,26 @@ public class Daemon {
 
     static void handleFrameClient(Socket c) {
         try {
+            c.setSoTimeout(3000);
             c.setTcpNoDelay(true);
+            // 鉴权：客户端连上后先发一行 key（原始 key 或 {"key":"..."}），校验失败不发帧直接断开
+            BufferedReader br = new BufferedReader(
+                    new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
+            String line = br.readLine();
+            String authKey = "";
+            if (line != null) {
+                line = line.trim();
+                if (line.startsWith("{")) {
+                    try { authKey = new JSONObject(line).optString("key", ""); } catch (Throwable t) { authKey = ""; }
+                } else {
+                    authKey = line;
+                }
+            }
+            if (!VdIpc.API_KEY.equals(authKey)) {
+                log("frame client unauthorized");
+                return;
+            }
+            c.setSoTimeout(15000);
             int displayId = currentDisplayId();
             if (displayId < 0) return;
             Bitmap bmp = automation.screenshot(displayId);
@@ -510,6 +603,7 @@ public class Daemon {
                     } catch (Throwable t) { /* ignore */ }
                     res.put("exposed", exposed);
                     res.put("orientLock", orientLock);
+                    res.put("keyAuth", true);
                     res.put("v", 2);
                     break;
                 case "orientlock": {
@@ -543,11 +637,23 @@ public class Daemon {
                     res.put("h", h);
                     res.put("dpi", dpi);
                     res.put("name", name);
+                    // 无 surface（AI 直接创建、App 未打开过）→ 后台拉起 App 小窗挂 Surface
+                    if (keep == null || !keep.isValid()) requestOverlayShow();
                     break;
                 }
+                case "show_overlay":
+                    requestOverlayShow();
+                    res.put("ok", true);
+                    res.put("displayId", currentDisplayId());
+                    break;
+                case "hide_overlay":
+                    requestOverlayHide();
+                    res.put("ok", true);
+                    break;
                 case "destroy":
                     display.destroy();
                     saveState();
+                    requestOverlayHide();
                     res.put("ok", true);
                     break;
                 case "attach":
@@ -572,7 +678,8 @@ public class Daemon {
                     res.put("methods", new org.json.JSONArray(java.util.Arrays.asList(
                             "ping", "state", "create", "destroy", "quality", "tap", "longpress",
                             "swipe", "text", "key", "launch", "start", "screenshot", "dests",
-                            "quit", "ui_dump", "windows", "rehandshake", "methods", "attach", "detach")));
+                            "quit", "ui_dump", "windows", "rehandshake", "methods", "attach", "detach",
+                            "show_overlay", "hide_overlay")));
                     break;
                 case "tap": {
                     int id = currentDisplayId();

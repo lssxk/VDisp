@@ -25,12 +25,12 @@ public final class VdClient {
     private static final VdClient INSTANCE = new VdClient();
 
     private volatile IBinder remote;
-    private volatile Listener listener;
+    private final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
     private final IBinder.DeathRecipient death = new IBinder.DeathRecipient() {
         public void binderDied() {
             remote = null;
-            Listener l = listener;
-            if (l != null) l.onConnectionChanged(false);
+            notifyConnection(false);
         }
     };
 
@@ -40,8 +40,24 @@ public final class VdClient {
         return INSTANCE;
     }
 
+    /** 兼容旧用法：替换全部监听器。 */
     public void setListener(Listener l) {
-        listener = l;
+        listeners.clear();
+        if (l != null) listeners.addIfAbsent(l);
+    }
+
+    public void addListener(Listener l) {
+        if (l != null) listeners.addIfAbsent(l);
+    }
+
+    public void removeListener(Listener l) {
+        if (l != null) listeners.remove(l);
+    }
+
+    private void notifyConnection(boolean connected) {
+        for (Listener l : listeners) {
+            try { l.onConnectionChanged(connected); } catch (Throwable t) { /* ignore */ }
+        }
     }
 
     public boolean isConnected() {
@@ -64,8 +80,7 @@ public final class VdClient {
             remote = null;
             return;
         }
-        Listener l = listener;
-        if (l != null) l.onConnectionChanged(true);
+        notifyConnection(true);
     }
 
     public void clearRemote() {
@@ -74,8 +89,7 @@ public final class VdClient {
         if (old != null) {
             try { old.unlinkToDeath(death, 0); } catch (Throwable t) { /* ignore */ }
         }
-        Listener l = listener;
-        if (l != null) l.onConnectionChanged(false);
+        notifyConnection(false);
     }
 
     private IBinder requireRemote() {
