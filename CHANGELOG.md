@@ -2,6 +2,32 @@
 
 本项目用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [3.2.0] — 2026-12-30
+
+### 新增
+- **三个本机端口统一 key 鉴权**：daemon 的 `18500`（TCP ctrl）、`18501`（TCP frames）、
+  `18502`（HTTP）都要求请求带固定 64 位 key（`shared/.../VdIpc.java` 中的 `API_KEY`）。
+  - HTTP 18502：`X-VDisp-Key` 请求头，或 JSON body 里的 `key` 字段；不匹配返回 401。
+  - TCP 18500：JSON 里的 `key` 字段；不匹配返回 `unauthorized` 并断开。
+  - TCP 18501：连上后先发一行 key（原始 key 或 `{"key":"..."}`），不匹配不发帧直接断开。
+  - App 的 `DaemonBridge`、`vd.py`、Operit 插件、dsh-go 插件均已同步同一个 key。
+- **AI 创建虚拟屏后无需打开 App 也能显示**：daemon 在 `create` 且当前没有 Surface 时，
+  给 App 发 `SHOW_OVERLAY` 广播；vivo 等 ROM 会以 `skip for auto start` 拦截后台广播自启动，
+  因此进程未活时 daemon 再用 `am start` 拉起透明无界面的 `OverlayStarter`，
+  由后台 `OverlayService` 创建 `OverlayWindow` 并把 Surface 挂给虚拟屏（不打开 MainActivity、无前台服务通知）。
+  `destroy` 时发 `HIDE_OVERLAY` 收起小窗；新增命令 `show_overlay` / `hide_overlay`。
+- **插件自动拉起 daemon**：
+  - Operit 插件：`Tools.System.terminal` 以 shell 身份把 `vdisp.dex` / `vdisp_start.sh`
+    部署到 `/data/local/tmp` 并 `nohup` 启动（脚本内嵌 base64，dex 从成品目录或仓库复制）。
+  - dsh-go 插件（新增 `vdisp-dshgo/`）：注册 12 个 `vd_*` 工具 + 状态条 + 面板；
+    daemon 未运行时尝试拉起，失败会返回 `android_shell` 工具命令提示供 AI 执行。
+
+### 变更
+- `state` 新增 `keyAuth:true`（插件据此判断 daemon 是否为新版）。
+- `vd_overlay` 现在会调用 daemon 的 `show_overlay` / `hide_overlay`。
+- **Operit 插件 `vd_create` 默认 1.5K**：不传 `preset` 或 `w/h/dpi` 时默认 1260×2100@560（1.5k 预设），显式传参仍可覆盖。
+- 新增 `vdisp-dshgo/` 源码与 `成品/v3.2/` 交付物。
+
 ## [3.1.0] — 2026-12-30
 
 ### 修复

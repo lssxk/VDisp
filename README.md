@@ -40,7 +40,7 @@ VDisp 利用 Android 的 `VirtualDisplay` API，在**不安装任何额外模块
 - **横屏自适应**：虚拟屏内游戏/视频转横屏时，小窗按纵横比重排、画面转正、触控坐标自动补偿。
 - **flags 阶梯**：虚拟屏创建 flags 五级降档，遇到厂商 ROM 的 `SecurityException` 自动退一档重试；刻意不设 `STEAL_TOP_FOCUS_DISABLED`（否则 Android 15–17 横屏应用会卡 4:3）。
 - **AI 友好**：shell 身份的 `UiAutomation` 直接读控件树/截图/设文字，无需用户开启无障碍服务；密码框自动脱敏。
-- **三条通道**：Binder（App 双向）、TCP 18500 JSON 行（脚本）、HTTP 18502（插件）。
+- **三条通道**：Binder（App 双向）、TCP 18500 JSON 行（脚本）、TCP 18501 帧流（旧版兼容）、HTTP 18502（插件）；三个本机端口都要求固定 64 位 key（HTTP 用 `X-VDisp-Key` 头或 body `key`，TCP 在 JSON 里带 `key` 或连接后先发一行 key），详见 [`docs/api.md`](docs/api.md)。
 - **跨设备自包含**：daemon 的 `vdisp.dex` + 启动脚本打包在 APK 的 assets 里，App 自己释放到 `/data/local/tmp` 并启动，不依赖任何外部目录。
 - **可一键关闭接口**：控制台一个开关就能把 HTTP 18502 接口关闭（返回 403），Binder/TCP 不受影响。
 
@@ -129,16 +129,18 @@ adb shell nohup sh /data/local/tmp/vdisp_start.sh --w=1080 --h=2400 --dpi=480 \
 ### 4. 用 AI / 脚本控制
 
 ```bash
+KEY=c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec
+
 # 查询状态
-curl -s http://127.0.0.1:18502/state
+curl -s -H "X-VDisp-Key: $KEY" http://127.0.0.1:18502/state
 
 # 在虚拟屏里启动一个 App，点一下，截一张图
-curl -s -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"launch","pkg":"com.android.settings"}'
-curl -s -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"tap","x":540,"y":1200}'
-curl -s -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"screenshot","max_width":720,"quality":80}'
+curl -s -H "X-VDisp-Key: $KEY" -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"launch","pkg":"com.android.settings"}'
+curl -s -H "X-VDisp-Key: $KEY" -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"tap","x":540,"y":1200}'
+curl -s -H "X-VDisp-Key: $KEY" -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"screenshot","max_width":720,"quality":80}'
 
 # 读控件树
-curl -s -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"ui_dump","max_depth":10,"max_nodes":200}'
+curl -s -H "X-VDisp-Key: $KEY" -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"ui_dump","max_depth":10,"max_nodes":200}'
 ```
 
 完整命令表见 [`docs/api.md`](docs/api.md)。附带一个零依赖的 Python 客户端：[`tools/vd.py`](tools/vd.py)。
@@ -194,6 +196,8 @@ VDisp/
 ├── app/                         Android App
 │   ├── AndroidManifest.xml
 │   ├── src/com/vdisp/app/       控制台 + 悬浮小窗 + 握手 + 客户端
+│   │   ├── OverlayService.java  后台小窗服务（无通知，挂 Surface）
+│   │   └── OverlayStarter.java  透明入口（shell 拉起 OverlayService）
 │   ├── res/                     字符串 / 无障碍配置
 │   ├── assets/vdisp_start.sh    daemon 启动脚本（随 APK 分发）
 │   ├── libs/                    Shizuku API 4 个 jar（MIT）

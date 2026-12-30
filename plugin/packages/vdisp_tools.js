@@ -12,7 +12,7 @@ METADATA
     "tools": [
         {
             "name": "vd_create",
-            "description": "创建虚拟屏（默认 1080x2400 dpi=480）。可传 preset：main / secondary / 1.5k（1260×2100@560）。返回 displayId。",
+            "description": "创建虚拟屏（默认 preset=1.5k：1260×2100@560）。可传 preset：main / secondary / 1.5k，或直接传 w/h/dpi 覆盖。返回 displayId。",
             "parameters": [
                 {"name": "preset", "type": "string", "description": "尺寸预设：main / secondary / 1.5k", "required": false},
                 {"name": "w", "type": "number", "description": "宽度", "required": false},
@@ -110,6 +110,17 @@ METADATA
 */
 
 var DAEMON_HTTP = "http://127.0.0.1:18502/cmd";
+var VDISP_KEY = "c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec";
+// vdisp_start.sh（与 VDisp/app/assets/vdisp_start.sh 相同），base64 内嵌，供自动部署到 /data/local/tmp
+var VDISP_START_SH_B64 = "IyEvc3lzdGVtL2Jpbi9zaAojIFZEaXNwIGRhZW1vbiDlkK/liqjohJrmnKzvvIhNMe+8iQojCiMg6IOM5pmv77yaT3Blcml0IOeahOWGhee9riBBbmRyb2lkIHN5c3RlbSBzaGVsbCDnmoQgZW52IOaegeeugO+8iOWPquaciSBIT01FL1BBVEgvVE1QRElS77yJ77yMCiMg55u05o6l6LeRIGFwcF9wcm9jZXNzIOS8muaKpSAiQU5EUk9JRF9EQVRBIGVudmlyb25tZW50IHZhcmlhYmxlIHVuc2V0Iu+8mwojIOihpeS6hiBBTkRST0lEX0RBVEEg5LmL5ZCO6L+Y5Lya5ZugIEJPT1RDTEFTU1BBVEggLyBERVgyT0FUQk9PVENMQVNTUEFUSCDkuLrnqbrogIwKIyBBUlQgYWJvcnTvvIhDaGVjayBmYWlsZWQ6ICFsb2NhdGlvbi5lbXB0eSgp77yJ44CCCiMg5omA5Lul6L+Z6YeM5LuO5ZCM5py65Lu75oSP5LiA5LiqIHNoZWxsKHVpZCAyMDAwKSDov5vnqIvnmoQgL3Byb2MvPHBpZD4vZW52aXJvbiDmioTkuIDku73lrozmlbTnjq/looPjgIIKIwojIOeUqOazle+8mgojICAgdmRpc3Bfc3RhcnQuc2ggWy0tdz0xMDgwIC0taD0yNDAwIC0tZHBpPTQ4MCAtLW5hbWU9dmRpc3AgLS1wb3J0PTE4NTAwIC0tZnBvcnQ9MTg1MDFdCiMg5YmN5Y+w6L+Q6KGM77yb6KaB5bi46am76K+355SoIG5vaHVwIC4uLiAmCgpERVg9IiR7VkRJU1BfREVYOi0vZGF0YS9sb2NhbC90bXAvdmRpc3AuZGV4fSIKRU5WRklMRT0iJHtWRElTUF9FTlZGSUxFOi0vZGF0YS9sb2NhbC90bXAvdmRpc3BfZW52LnNofSIKCiMgMSkg546v5aKD5Y+Y6YeP77ya5LyY5YWI55So5bey5pyJ5b+r54Wn77yM5ZCm5YiZ546w5Zy65LuOIHNoZWxsIOi/m+eoi+aKhAppZiBbICEgLXMgIiRFTlZGSUxFIiBdOyB0aGVuCiAgZm9yIHAgaW4gL3Byb2MvWzAtOV0qOyBkbwogICAgcGlkPSIke3AjL3Byb2MvfSIKICAgIFsgLXIgIiRwL2Vudmlyb24iIF0gfHwgY29udGludWUKICAgIHVpZD0kKGF3ayAnL15VaWQ6L3twcmludCAkMn0nICIkcC9zdGF0dXMiIDI+L2Rldi9udWxsKQogICAgWyAiJHVpZCIgPSAiMjAwMCIgXSB8fCBjb250aW51ZQogICAgaWYgdHIgJ1wwJyAnXG4nIDwgIiRwL2Vudmlyb24iIDI+L2Rldi9udWxsIHwgZ3JlcCAtcSAnXkJPT1RDTEFTU1BBVEg9JzsgdGhlbgogICAgICB0ciAnXDAnICdcbicgPCAiJHAvZW52aXJvbiIgXAogICAgICAgIHwgZ3JlcCAtRSAnXihBTkRST0lEX1JPT1R8QU5EUk9JRF9EQVRBfEFORFJPSURfQVJUX1JPT1R8QU5EUk9JRF9JMThOX1JPT1R8QU5EUk9JRF9UWkRBVEFfUk9PVHxBTkRST0lEX0FTU0VUU3xBTkRST0lEX1NUT1JBR0V8QVNFQ19NT1VOVFBPSU5UfEJPT1RDTEFTU1BBVEh8REVYMk9BVEJPT1RDTEFTU1BBVEh8U1RBTkRBTE9ORV9TWVNURU1TRVJWRVJfSkFSU3xTWVNURU1TRVJWRVJDTEFTU1BBVEh8RVhURVJOQUxfU1RPUkFHRXxET1dOTE9BRF9DQUNIRXxNRU1UQUdfT1BUSU9OU3xQQVRIfFRNUERJUik9JyBcCiAgICAgICAgfCBhd2sgLUY9ICd7az0kMTsgc3ViKC9eW149XSo9LywiIik7IHByaW50ZiAiZXhwb3J0ICVzPVx4Mjclc1x4MjdcbiIsIGssICQwfScgXAogICAgICAgID4gIiRFTlZGSUxFIgogICAgICBicmVhawogICAgZmkKICBkb25lCmZpCgppZiBbIC1zICIkRU5WRklMRSIgXTsgdGhlbgogIC4gIiRFTlZGSUxFIgplbHNlCiAgIyDlhZzlupXvvJroh7PlsJHnu5nkuIrov5nkupvvvIzog73ov4cgQVJUIOWIneWni+WMlu+8iOiLpeS7jeWksei0peivt+eUqOWujOaVtOW/q+eFp++8iQogIGV4cG9ydCBBTkRST0lEX1JPT1Q9L3N5c3RlbQogIGV4cG9ydCBBTkRST0lEX0RBVEE9L2RhdGEKICBleHBvcnQgQU5EUk9JRF9BUlRfUk9PVD0vYXBleC9jb20uYW5kcm9pZC5hcnQKICBleHBvcnQgQU5EUk9JRF9JMThOX1JPT1Q9L2FwZXgvY29tLmFuZHJvaWQuaTE4bgogIGV4cG9ydCBBTkRST0lEX1RaREFUQV9ST09UPS9hcGV4L2NvbS5hbmRyb2lkLnR6ZGF0YQpmaQoKZXhwb3J0IENMQVNTUEFUSD0iJERFWCIKZXhlYyAvc3lzdGVtL2Jpbi9hcHBfcHJvY2VzcyAvc3lzdGVtL2JpbiBjb20udmRpc3AuRGFlbW9uICIkQCIK";
+
+// daemon 可能从这些位置找新版 vdisp.dex（交给 shell 复制到 /data/local/tmp/vdisp.dex）
+var VDISP_DEX_CANDIDATES = [
+    "/sdcard/Qperit2/Operitxuniping/成品/v3.2/vdisp.dex",
+    "/sdcard/Qperit2/Operitxuniping/VDisp/daemon/build/vdisp.dex",
+    "/storage/emulated/0/Qperit2/Operitxuniping/成品/v3.2/vdisp.dex",
+    "/storage/emulated/0/Qperit2/Operitxuniping/VDisp/daemon/build/vdisp.dex"
+];
 
 /**
  * 尺寸预设（与 App 控制台一致）。
@@ -126,34 +137,120 @@ var VD_PRESETS = {
 /**
  * 调 daemon HTTP API。返回 {ok, ...} 对象（字符串）。
  * 当前 Operit ToolPkg API（2.0.x）的网络命名空间是 Tools.Net；旧版本可能叫 Tools.Network，
- * 这里两者都兼容。
+ * 这里两者都兼容。请求体带上固定 64 位 key（daemon 校验）。
  */
-async function vdCall(req) {
+async function rawVdCall(req) {
     try {
         var body = JSON.stringify(req);
         var net = (typeof Tools !== "undefined" && Tools) ? (Tools.Net || Tools.Network || null) : null;
         if (!net || typeof net.httpPost !== "function") {
-            return JSON.stringify({ ok: false, err: "Tools.Net.httpPost unavailable" });
+            return JSON.stringify({ ok: false, err: "__no_net__ Tools.Net.httpPost unavailable" });
         }
         var res = await net.httpPost(DAEMON_HTTP, body);
         if (res && typeof res.content === "string" && res.content.length > 0) {
             return res.content;
         }
         if (res && typeof res === "object") {
-            return JSON.stringify(res);
+            var s = JSON.stringify(res);
+            if (s && s !== "{}") return s;
         }
-        return JSON.stringify({ ok: false, err: "empty response" });
+        return JSON.stringify({ ok: false, err: "__unreachable__ empty response" });
     } catch (e) {
-        return JSON.stringify({ ok: false, err: "daemon unreachable: " + String(e) });
+        return JSON.stringify({ ok: false, err: "__unreachable__ daemon unreachable: " + String(e) });
     }
+}
+
+function isUnreachable(resText) {
+    try {
+        var o = JSON.parse(String(resText));
+        if (o && o.ok === false) {
+            var e = String(o.err || "");
+            return e.indexOf("__unreachable__") >= 0 || e.indexOf("unreachable") >= 0
+                || e.indexOf("Connection refused") >= 0 || e.indexOf("ECONNREFUSED") >= 0
+                || e.indexOf("Failed to connect") >= 0;
+        }
+    } catch (e) { /* ignore */ }
+    return false;
+}
+
+/** 用 Operit 的 Android shell（uid 2000）执行命令。 */
+async function runAndroidShell(cmd, timeoutMs) {
+    var sys = (typeof Tools !== "undefined" && Tools) ? Tools.System : null;
+    if (!sys) throw new Error("Tools.System unavailable");
+    if (sys.terminal && typeof sys.terminal.create === "function" && typeof sys.terminal.exec === "function") {
+        var session = await sys.terminal.create("vdisp_daemon_" + Date.now(), "shell");
+        try {
+            var r = await sys.terminal.exec(session.sessionId, cmd, timeoutMs || 20000);
+            if (r && r.timedOut) throw new Error("shell timeout: " + (r.output || ""));
+            return r && typeof r.output === "string" ? r.output : "";
+        } finally {
+            try { await sys.terminal.close(session.sessionId); } catch (e) { /* ignore */ }
+        }
+    }
+    if (typeof sys.shell === "function") {
+        var out = await sys.shell(cmd);
+        return out && typeof out.output === "string" ? out.output : String(out || "");
+    }
+    throw new Error("Tools.System.terminal unavailable");
+}
+
+var vdStartInFlight = null;
+
+/** 部署并拉起 daemon（shell 身份）；单飞，避免并发工具调用重复拉起。 */
+function startDaemon() {
+    if (vdStartInFlight) return vdStartInFlight;
+    vdStartInFlight = (async function () {
+        var cands = VDISP_DEX_CANDIDATES.map(function (p) { return "'" + p + "'"; }).join(" ");
+        var cmd = ""
+            + "D=/data/local/tmp; "
+            + "for c in " + cands + "; do if [ -s \"$c\" ]; then cp -f \"$c\" $D/vdisp.dex.new && mv -f $D/vdisp.dex.new $D/vdisp.dex; break; fi; done; "
+            + "if [ ! -s $D/vdisp_start.sh ]; then echo '" + VDISP_START_SH_B64 + "' | base64 -d > $D/vdisp_start.sh; fi; "
+            + "chmod 755 $D/vdisp_start.sh 2>/dev/null; "
+            + "if [ -s $D/vdisp.dex ] && [ -s $D/vdisp_start.sh ]; then "
+            + "  if [ -f $D/vdisp.pid ] && [ -d /proc/$(cat $D/vdisp.pid) ]; then echo already-running pid=$(cat $D/vdisp.pid); "
+            + "  else nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid; echo started pid=$(cat $D/vdisp.pid); fi; "
+            + "else echo missing-dex-or-script; fi";
+        var out = await runAndroidShell(cmd, 20000);
+        // 等 daemon 端口起来（最多约 5s）
+        for (var i = 0; i < 10; i++) {
+            await new Promise(function (r) { setTimeout(r, 500); });
+            var ping = await rawVdCall({ cmd: "ping", key: VDISP_KEY });
+            try {
+                var o = JSON.parse(ping);
+                if (o && o.ok) return true;
+            } catch (e) { /* ignore */ }
+        }
+        return false;
+    })().catch(function () { return false; }).then(function (r) {
+        vdStartInFlight = null;
+        return r;
+    });
+    return vdStartInFlight;
+}
+
+async function vdCall(req) {
+    req = Object.assign({}, req, { key: VDISP_KEY });
+    var res = await rawVdCall(req);
+    if (isUnreachable(res)) {
+        try {
+            var ok = await startDaemon();
+            if (ok) res = await rawVdCall(req);
+        } catch (e) { /* 保持原错误 */ }
+    }
+    return res;
 }
 
 async function vd_create(params) {
     var req = { cmd: "create" };
+    // 默认 1.5K 预设（1260×2100@560）；传 preset 或 w/h/dpi 可覆盖
+    var p = VD_PRESETS["1.5k"];
     if (params && params.preset) {
-        var p = VD_PRESETS[String(params.preset).toLowerCase()];
-        if (p) { req.w = p.w; req.h = p.h; req.dpi = p.dpi; }
+        var chosen = VD_PRESETS[String(params.preset).toLowerCase()];
+        if (chosen) p = chosen;
     }
+    req.w = p.w;
+    req.h = p.h;
+    req.dpi = p.dpi;
     if (params && params.w) req.w = params.w;
     if (params && params.h) req.h = params.h;
     if (params && params.dpi) req.dpi = params.dpi;
@@ -213,7 +310,8 @@ async function vd_screenshot(params) {
 }
 
 async function vd_overlay(params) {
-    return JSON.stringify({ ok: false, err: "overlay 由 App 端控制（在 VDisp 控制台点 ④/④b 显示小窗）" });
+    var action = (params && params.action) ? String(params.action) : "show";
+    return await vdCall({ cmd: action === "hide" ? "hide_overlay" : "show_overlay" });
 }
 
 // 子包工具处理器必须导出，名称与 METADATA.tools[].name 一致。
