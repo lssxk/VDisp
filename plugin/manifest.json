@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "api_version": "2.0.1",
+  "toolpkg_id": "com.vdisp.bridge",
+  "version": "2.0.0",
+  "author": ["VDisp"],
+  "main": "main.js",
+  "display_name": {
+    "zh": "VDisp 虚拟屏桥接",
+    "en": "VDisp Bridge"
+  },
+  "description": {
+    "zh": "把 VDisp 独立 App / shell 守护进程的虚拟屏能力包装成 AI 可调用的工具（HTTP 18502）",
+    "en": "Bridge tools for VDisp app and shell daemon (HTTP 18502)"
+  },
+  "subpackages": [
+    {
+      "id": "vdisp_tools",
+      "entry": "packages/vdisp_tools.js",
+      "enabled_by_default": true,
+      "display_name": {
+        "zh": "虚拟屏工具",
+        "en": "Virtual Display Tools"
+      },
+      "description": {
+        "zh": "建屏/销毁/点击/滑动/输入/启动应用/读控件树/截图/悬浮窗显示控制",
+        "en": "create/destroy/tap/swipe/text/launch/ui-dump/screenshot/overlay"
+      }
+    }
+  ]
+}

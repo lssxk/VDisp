@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.vdisp.app"
+    android:versionCode="2"
+    android:versionName="2.0.0">
+
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+
+    <!-- 悬浮窗（物理屏 0/1 上的小窗） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 与 daemon 的 TCP 127.0.0.1 通道通信（Android 上创建 socket 需要 INTERNET 权限） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 前台服务保活（预留） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 解析包名 → 启动 Intent -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission"
+        xmlns:tools="http://schemas.android.com/tools" />
+    <!-- Shizuku（通过 Shizuku 或兼容服务以 shell 身份启动 daemon） -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
+    <application
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 接收 daemon 推送的 Binder endpoint（备用路径：ContentResolver.call） -->
+        <provider
+            android:name=".VdBridgeProvider"
+            android:authorities="com.vdisp.app.bridge"
+            android:exported="true" />
+
+        <!-- 接收 daemon 的握手广播（主路径）：只有持 DUMP 权限的 shell/system 能发 -->
+        <receiver
+            android:name=".VdBridgeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.vdisp.app.VD_SERVER_READY" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Shizuku 客户端标记 -->
+        <meta-data
+            android:name="moe.shizuku.client.V3_SUPPORT"
+            android:value="true" />
+
+        <!-- Shizuku 服务端（Shizuku/兼容服务）通过这个 Provider 把 binder 推给本 App。
+             要求：exported=true、multiprocess=false、permission=INTERACT_ACROSS_USERS_FULL（只有 shell 能调用）。 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="com.vdisp.app.shizuku"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+    </application>
+</manifest>
