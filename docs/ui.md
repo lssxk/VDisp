@@ -70,8 +70,8 @@ daemon 在 `state` 里返回物理屏的旋转与模式宽高（`physRotation/ph
 
 ## 5. 小窗与虚拟屏的关系
 
-- **⑤ 隐藏小窗**：只是把窗口变 `INVISIBLE`，虚拟屏与里面的 App 继续运行，再点 ④/④b 即可重新显示。
-- **⑦ 关闭小窗**：同时 `detachSurface()` + `overlay.destroy()` + 向 daemon 发 `{"cmd":"destroy"}`，
+- **「隐藏小窗」**：只是把窗口变 `INVISIBLE`，虚拟屏与里面的 App 继续运行，再点「主屏显示 / 副屏显示」即可重新显示。
+- **「关闭虚拟屏」**：同时 `detachSurface()` + `overlay.destroy()` + 向 daemon 发 `{"cmd":"destroy"}`，
   虚拟屏被销毁，里面的 App 退出。
 - **顶栏「关闭虚拟屏」按钮**：走更彻底的 `quit` —— `detachSurface()` + `{"cmd":"quit"}`，销毁虚拟屏并退出 daemon（小窗同时收起）。
 - `statePoller` 每 1.5s 查一次 `state`：若 `displayId >= 0` 但无 Surface，则自动重新 `attachSurface`；

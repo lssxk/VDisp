@@ -3,18 +3,22 @@ package com.vdisp.app;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.method.ScrollingMovementMethod;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -32,7 +36,6 @@ import rikka.shizuku.ShizukuRemoteProcess;
  */
 public class MainActivity extends Activity implements OverlayWindow.Listener, VdClient.Listener {
 
-    private TextView statusTv;
     private TextView logTv;
     private OverlayWindow overlay;
     private VdBridgeReceiver receiver;
@@ -56,6 +59,34 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
 
     private boolean exposeOn = true;
     private android.widget.Switch exposeSwitch;
+
+    // ---- 控制台界面 ----
+    private static final int C_BG = 0xFFF6F6F2;
+    private static final int C_SURFACE = 0xFFFFFFFF;
+    private static final int C_INK = 0xFF17171A;
+    private static final int C_INK2 = 0xFF6E6E76;
+    private static final int C_LINE = 0xFFE5E5DF;
+    private static final int C_ACCENT = 0xFF1D6B4F;
+    private static final int C_DANGER = 0xFFA53A30;
+    private static final int C_SEG = 0xFFEDEDE8;
+
+    private static final int STYLE_PRIMARY = 0;
+    private static final int STYLE_OUTLINE = 1;
+    private static final int STYLE_DANGER = 2;
+    private static final int STYLE_PLAIN = 3;
+
+    private TextView statusHeadline;
+    private TextView statusHint;
+    private TextView statusPerm;
+    private TextView statusScreen;
+    private TextView statusWindow;
+    private TextView statusShizuku;
+    private View statusDot;
+    private TextView startDaemonBtn;
+    private TextView sizeInfo;
+    private TextView[] sizeTabs;
+    private String[] sizeModes;
+    private ScrollView logScroll;
 
     // ---- Shizuku（以 shell 身份启动 daemon） ----
     private static final int SHIZUKU_REQ_CODE = 0x5653;
@@ -479,143 +510,377 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
 
     private View buildUi() {
         ScrollView page = new ScrollView(this);
+        page.setFillViewport(true);
+        page.setBackgroundColor(C_BG);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(20), dp(16), dp(16));
-        root.setBackgroundColor(Color.parseColor("#F5F5F7"));
+        root.setPadding(dp(18), dp(18), dp(18), dp(28));
+        page.addView(root, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
-        TextView title = new TextView(this);
-        title.setText("VDisp 控制台（v3）");
-        title.setTextSize(22);
-        title.setTextColor(Color.BLACK);
-        root.addView(title);
+        root.addView(makeText("VDisp", 26, C_INK, true));
+        root.addView(makeText("虚拟屏控制台", 13, C_INK2, false), lpTop(dp(2)));
 
-        statusTv = new TextView(this);
-        statusTv.setTextSize(14);
-        statusTv.setTextColor(Color.parseColor("#333333"));
-        statusTv.setPadding(0, dp(8), 0, dp(8));
-        root.addView(statusTv);
+        // 状态卡：当前能不能用、下一步做什么
+        LinearLayout status = makeCard();
+        root.addView(status, lpTop(dp(16)));
 
-        root.addView(makeBtn("① 申请悬浮窗权限", new View.OnClickListener() {
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        statusDot = new View(this);
+        head.addView(statusDot, new LinearLayout.LayoutParams(dp(8), dp(8)));
+        statusHeadline = makeText("未连接", 17, C_INK, true);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hl.leftMargin = dp(8);
+        head.addView(statusHeadline, hl);
+        status.addView(head);
+
+        statusHint = makeText("", 12, C_INK2, false);
+        status.addView(statusHint, lpTop(dp(4)));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, dp(12), 0, 0);
+        startDaemonBtn = makeButton("启动 daemon", STYLE_PRIMARY, new View.OnClickListener() {
+            public void onClick(View v) { doStartDaemon(); }
+        });
+        LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        a1.rightMargin = dp(4);
+        actions.addView(startDaemonBtn, a1);
+        TextView pingBtn = makeButton("检测连接", STYLE_OUTLINE, new View.OnClickListener() {
+            public void onClick(View v) { doPing(); }
+        });
+        LinearLayout.LayoutParams a2 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        a2.leftMargin = dp(4);
+        actions.addView(pingBtn, a2);
+        status.addView(actions);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFFECECE7);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 1);
+        dlp.topMargin = dp(14);
+        status.addView(divider, dlp);
+
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(0, dp(6), 0, 0);
+        statusPerm = makeStatusValue();
+        statusPerm.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (Settings.canDrawOverlays(MainActivity.this)) {
-                    log("悬浮窗权限已有");
-                } else {
-                    Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:" + getPackageName()));
-                    startActivity(i);
+                if (!Settings.canDrawOverlays(MainActivity.this)) {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
                 }
             }
-        }));
+        });
+        addStatusRow(rows, "悬浮窗权限", statusPerm);
+        statusScreen = makeStatusValue();
+        addStatusRow(rows, "虚拟屏", statusScreen);
+        statusWindow = makeStatusValue();
+        addStatusRow(rows, "小窗", statusWindow);
+        statusShizuku = makeStatusValue();
+        addStatusRow(rows, "Shizuku", statusShizuku);
+        status.addView(rows);
 
-        root.addView(makeBtn("①b 启动 daemon（Shizuku · shell 身份）", new View.OnClickListener() {
-            public void onClick(View v) { doStartDaemon(); }
-        }));
-
-        root.addView(makeBtn("② 探测 daemon（ping）", new View.OnClickListener() {
-            public void onClick(View v) { doPing(); }
-        }));
-
-        root.addView(makeBtn("③ 创建虚拟屏（主屏大小 1080×2400）", new View.OnClickListener() {
-            public void onClick(View v) { setSizeMode(SIZE_MAIN); doCreate(); }
-        }));
-
-        root.addView(makeBtn("③b 创建虚拟屏（副屏大小 422×682）", new View.OnClickListener() {
-            public void onClick(View v) { setSizeMode(SIZE_SECONDARY); doCreate(); }
-        }));
-
-        root.addView(makeBtn("③c 创建虚拟屏（1.5K 1260×2100 · 小窗比例 3:5）", new View.OnClickListener() {
-            public void onClick(View v) { setSizeMode(SIZE_1K5); doCreate(); }
-        }));
-
-        root.addView(makeBtn("④ 在物理屏 0 显示小窗", new View.OnClickListener() {
-            public void onClick(View v) { doShowOverlay(OverlayWindow.PHYSICAL_DISPLAY_MAIN); }
-        }));
-
-        root.addView(makeBtn("④b 在物理屏 1（副屏）显示小窗", new View.OnClickListener() {
-            public void onClick(View v) { doShowOverlay(OverlayWindow.PHYSICAL_DISPLAY_SECONDARY); }
-        }));
-
-        root.addView(makeBtn("⑤ 隐藏小窗", new View.OnClickListener() {
-            public void onClick(View v) {
-                overlay.hide();
-                log("已隐藏小窗");
-            }
-        }));
-
-        root.addView(makeBtn("⑥ 启动示例 App（计算器 / 系统设置）", new View.OnClickListener() {
-            public void onClick(View v) { doStartCalculator(); }
-        }));
-
-        root.addView(makeBtn("⑦ 关闭小窗", new View.OnClickListener() {
-            public void onClick(View v) {
-                try { if (VdClient.get().isConnected()) VdClient.get().detachSurface(); } catch (Throwable t) { /* ignore */ }
-                overlay.destroy();
-                vdId = -1;
-                bg(new Runnable() {
-                    public void run() {
-                        try {
-                            if (VdClient.get().isConnected()) VdClient.get().exec("{\"cmd\":\"destroy\"}");
-                        } catch (Throwable t) { /* ignore */ }
-                        ui.post(new Runnable() {
-                            public void run() {
-                                log("已关闭小窗（并销毁虚拟屏）");
-                                refreshStatus();
-                            }
-                        });
+        // 虚拟屏：先选预设，再创建、显示
+        root.addView(makeSection("虚拟屏"), lpTop(dp(24)));
+        sizeModes = new String[]{SIZE_MAIN, SIZE_SECONDARY, SIZE_1K5};
+        final String[] sizeLabels = new String[]{"主屏", "副屏", "1.5K"};
+        LinearLayout seg = new LinearLayout(this);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setBackground(makeRound(C_SEG, 0, 0, 10));
+        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
+        sizeTabs = new TextView[sizeModes.length];
+        for (int i = 0; i < sizeModes.length; i++) {
+            final String mode = sizeModes[i];
+            TextView tab = makeText(sizeLabels[i], 13, C_INK2, false);
+            tab.setGravity(Gravity.CENTER);
+            tab.setClickable(true);
+            tab.setFocusable(true);
+            tab.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    setSizeMode(mode);
+                    updateSizeUi();
+                    refreshStatus();
+                }
+            });
+            seg.addView(tab, new LinearLayout.LayoutParams(0, dp(36), 1f));
+            sizeTabs[i] = tab;
+        }
+        root.addView(seg, lpTop(dp(2)));
+        sizeInfo = makeText("", 12, C_INK2, false);
+        root.addView(sizeInfo, lpTop(dp(8)));
+        root.addView(makeButton("创建虚拟屏", STYLE_PRIMARY, new View.OnClickListener() {
+            public void onClick(View v) { doCreate(); }
+        }), lpTop(dp(10)));
+        root.addView(makePair(
+                makeButton("主屏显示", STYLE_OUTLINE, new View.OnClickListener() {
+                    public void onClick(View v) { doShowOverlay(OverlayWindow.PHYSICAL_DISPLAY_MAIN); }
+                }),
+                makeButton("副屏显示", STYLE_OUTLINE, new View.OnClickListener() {
+                    public void onClick(View v) { doShowOverlay(OverlayWindow.PHYSICAL_DISPLAY_SECONDARY); }
+                })), lpTop(dp(8)));
+        root.addView(makePair(
+                makeButton("隐藏小窗", STYLE_PLAIN, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        overlay.hide();
+                        log("已隐藏小窗");
                     }
-                });
-            }
-        }));
+                }),
+                makeButton("关闭虚拟屏", STYLE_DANGER, new View.OnClickListener() {
+                    public void onClick(View v) { closeVirtualScreen(); }
+                })), lpTop(dp(8)));
 
-        root.addView(makeBtn("⑧ 查询控件树（ui_dump 前 300 字）", new View.OnClickListener() {
+        // 内容：在虚拟屏里运行 App
+        root.addView(makeSection("内容"), lpTop(dp(24)));
+        root.addView(makePair(
+                makeButton("选择 App 启动", STYLE_OUTLINE, new View.OnClickListener() {
+                    public void onClick(View v) { showAppPicker(); }
+                }),
+                makeButton("示例 App", STYLE_OUTLINE, new View.OnClickListener() {
+                    public void onClick(View v) { doStartCalculator(); }
+                })), lpTop(dp(2)));
+        TextView dumpBtn = makeButton("查询控件树", STYLE_PLAIN, new View.OnClickListener() {
             public void onClick(View v) { doUiDump(); }
-        }));
+        });
+        dumpBtn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        dumpBtn.setPadding(dp(2), 0, 0, 0);
+        root.addView(dumpBtn, lpHeight(dp(36), dp(4)));
 
-        root.addView(makeBtn("⑨ 选择 App 启动到虚拟屏（任意 App）", new View.OnClickListener() {
-            public void onClick(View v) { showAppPicker(); }
-        }));
-
+        // 接口开关
+        root.addView(makeSection("接口"), lpTop(dp(24)));
+        LinearLayout apiCard = makeCard();
+        root.addView(apiCard, lpTop(dp(2)));
+        LinearLayout apiRow = new LinearLayout(this);
+        apiRow.setOrientation(LinearLayout.HORIZONTAL);
+        apiRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout apiText = new LinearLayout(this);
+        apiText.setOrientation(LinearLayout.VERTICAL);
+        apiText.addView(makeText("本地接口", 14, C_INK, true));
+        apiText.addView(makeText("HTTP 18502 · 供 Operit 与脚本调用", 12, C_INK2, false),
+                lpTop(dp(2)));
+        apiRow.addView(apiText, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         exposeSwitch = new android.widget.Switch(this);
-        exposeSwitch.setText("暴露给 Operit 的接口（HTTP 18502）");
-        exposeSwitch.setTextSize(14);
-        exposeSwitch.setPadding(0, dp(8), 0, 0);
         exposeSwitch.setChecked(exposeOn);
+        exposeSwitch.setContentDescription("本地接口开关");
+        tintSwitch(exposeSwitch);
         exposeSwitch.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
                 setExpose(isChecked, true);
             }
         });
-        root.addView(exposeSwitch);
+        apiRow.addView(exposeSwitch, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        apiCard.addView(apiRow);
 
-        logTv = new TextView(this);
-        logTv.setTextSize(12);
+        // 日志
+        LinearLayout logHeader = new LinearLayout(this);
+        logHeader.setOrientation(LinearLayout.HORIZONTAL);
+        logHeader.setGravity(Gravity.CENTER_VERTICAL);
+        logHeader.addView(makeSection("日志"), new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView clear = makeText("清空", 12, C_INK2, false);
+        clear.setPadding(dp(10), dp(2), dp(2), dp(2));
+        clear.setClickable(true);
+        clear.setFocusable(true);
+        clear.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { if (logTv != null) logTv.setText(""); }
+        });
+        logHeader.addView(clear);
+        root.addView(logHeader, lpTop(dp(24)));
+
+        logTv = makeText("", 11, 0xFF4F4F56, false);
         logTv.setTypeface(android.graphics.Typeface.MONOSPACE);
-        logTv.setTextColor(Color.parseColor("#222222"));
-        logTv.setBackgroundColor(Color.parseColor("#FFFFFFFF"));
-        logTv.setPadding(dp(8), dp(8), dp(8), dp(8));
+        logTv.setLineSpacing(dp(2), 1f);
+        logTv.setPadding(dp(12), dp(12), dp(12), dp(12));
         logTv.setMovementMethod(ScrollingMovementMethod.getInstance());
-        ScrollView sc = new ScrollView(this);
-        sc.addView(logTv);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+        logTv.setTextIsSelectable(true);
+        logScroll = new ScrollView(this);
+        logScroll.setBackground(makeRound(C_SURFACE, C_LINE, 1, 14));
+        logScroll.setPadding(0, dp(2), 0, dp(2));
+        logScroll.addView(logTv, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(140));
-        slp.topMargin = dp(10);
-        root.addView(sc, slp);
+        llp.topMargin = dp(2);
+        root.addView(logScroll, llp);
 
-        page.addView(root);
+        updateSizeUi();
         return page;
     }
 
-    private Button makeBtn(String text, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
+    /** 关闭小窗并销毁虚拟屏（原 ⑦ 的行为不变）。 */
+    private void closeVirtualScreen() {
+        try { if (VdClient.get().isConnected()) VdClient.get().detachSurface(); } catch (Throwable t) { /* ignore */ }
+        overlay.destroy();
+        vdId = -1;
+        bg(new Runnable() {
+            public void run() {
+                try {
+                    if (VdClient.get().isConnected()) VdClient.get().exec("{\"cmd\":\"destroy\"}");
+                } catch (Throwable t) { /* ignore */ }
+                ui.post(new Runnable() {
+                    public void run() {
+                        log("已关闭小窗（并销毁虚拟屏）");
+                        refreshStatus();
+                    }
+                });
+            }
+        });
+    }
+
+    private TextView makeText(String text, float sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    private TextView makeSection(String title) {
+        TextView t = makeText(title, 13, 0xFF55555C, true);
+        t.setPadding(dp(2), 0, 0, 0);
+        return t;
+    }
+
+    private TextView makeStatusValue() {
+        TextView v = makeText("", 13, C_INK, false);
+        v.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        return v;
+    }
+
+    private void addStatusRow(LinearLayout parent, String label, TextView value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(34));
+        row.addView(makeText(label, 13, C_INK2, false), new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.4f));
+        row.addView(value, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.6f));
+        parent.addView(row);
+    }
+
+    private LinearLayout makeCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(16), dp(16), dp(14));
+        card.setBackground(makeRound(C_SURFACE, C_LINE, 1, 16));
+        return card;
+    }
+
+    private GradientDrawable makeRound(int fill, int stroke, int strokeDp, int radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(fill);
+        g.setCornerRadius(dp(radiusDp));
+        if (strokeDp > 0) g.setStroke(dp(strokeDp), stroke);
+        return g;
+    }
+
+    private GradientDrawable makeCircle(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        return g;
+    }
+
+    private TextView makeButton(String label, int style, View.OnClickListener l) {
+        TextView b = makeText(label, 14, C_INK, false);
+        b.setGravity(Gravity.CENTER);
+        b.setClickable(true);
+        b.setFocusable(true);
+        b.setPadding(dp(12), 0, dp(12), 0);
         b.setOnClickListener(l);
+        applyButtonStyle(b, style);
+        return b;
+    }
+
+    private void applyButtonStyle(TextView b, int style) {
+        if (style == STYLE_PRIMARY) {
+            b.setBackground(makeRound(C_INK, 0, 0, 12));
+            b.setTextColor(Color.WHITE);
+            b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            b.setClipToOutline(true);
+            b.setForeground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, null));
+        } else if (style == STYLE_OUTLINE) {
+            b.setBackground(makeRound(C_SURFACE, C_LINE, 1, 12));
+            b.setTextColor(C_INK);
+            b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            b.setClipToOutline(true);
+            b.setForeground(new RippleDrawable(ColorStateList.valueOf(0x22000000), null, null));
+        } else if (style == STYLE_DANGER) {
+            b.setBackground(makeRound(C_SURFACE, 0xFFEAD6D2, 1, 12));
+            b.setTextColor(C_DANGER);
+            b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            b.setClipToOutline(true);
+            b.setForeground(new RippleDrawable(ColorStateList.valueOf(0x22000000), null, null));
+        } else {
+            b.setBackground(null);
+            b.setTextColor(C_INK2);
+            b.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
+            b.setClipToOutline(false);
+            b.setForeground(new RippleDrawable(ColorStateList.valueOf(0x14000000), null, null));
+        }
+    }
+
+    private LinearLayout makePair(TextView left, TextView right) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        a.rightMargin = dp(4);
+        row.addView(left, a);
+        LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        b.leftMargin = dp(4);
+        row.addView(right, b);
+        return row;
+    }
+
+    private LinearLayout.LayoutParams lpTop(int top) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(6);
-        b.setLayoutParams(lp);
-        return b;
+        lp.topMargin = top;
+        return lp;
+    }
+
+    private LinearLayout.LayoutParams lpHeight(int height, int top) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, height);
+        lp.topMargin = top;
+        return lp;
+    }
+
+    private void tintSwitch(android.widget.Switch sw) {
+        sw.setTrackTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{C_ACCENT, 0xFFD8D8D3}));
+        sw.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
+    }
+
+    private void updateSizeUi() {
+        if (sizeTabs == null || sizeModes == null) return;
+        for (int i = 0; i < sizeTabs.length; i++) {
+            boolean on = sizeModes[i].equals(sizeMode);
+            TextView tab = sizeTabs[i];
+            tab.setBackground(on ? makeRound(C_SURFACE, 0xFFE0E0DA, 1, 8) : null);
+            tab.setClipToOutline(on);
+            tab.setTextColor(on ? C_INK : C_INK2);
+            tab.setTypeface(Typeface.DEFAULT, on ? Typeface.BOLD : Typeface.NORMAL);
+            tab.setSelected(on);
+        }
+        if (sizeInfo != null) {
+            String name = SIZE_SECONDARY.equals(sizeMode) ? "副屏"
+                    : SIZE_1K5.equals(sizeMode) ? "1.5K" : "主屏";
+            sizeInfo.setText(name + " · " + sizeW() + "×" + sizeH() + " · " + sizeDpi() + "dpi");
+        }
     }
 
     private int dp(int v) {
@@ -760,7 +1025,7 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
 
     private void doShowOverlay(final int displayId) {
         if (!Settings.canDrawOverlays(this)) {
-            log("缺少悬浮窗权限，请先点 ①");
+            log("缺少悬浮窗权限，请先授权");
             return;
         }
         // 先收掉 AI 拉起的后台小窗，避免两个小窗叠在一起
@@ -1017,7 +1282,7 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
                 final boolean fok = ok;
                 ui.post(new Runnable() {
                     public void run() {
-                        log(fok ? "daemon 已启动并连接" : "daemon 未就绪（可点 ② ping 或看 vdisp.log）");
+                        log(fok ? "daemon 已启动并连接" : "daemon 未就绪（可检测连接或查看 vdisp.log）");
                         refreshStatus();
                     }
                 });
@@ -1026,32 +1291,60 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
     }
 
     private void refreshStatus() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("悬浮窗权限：").append(Settings.canDrawOverlays(this) ? "有" : "无").append("\n");
-        sb.append("daemon Binder：").append(connected ? "已连接" : "未连接").append("\n");
-        sb.append("虚拟屏：").append(vdId >= 0 ? ("id=" + vdId + "  " + vw + "×" + vh + "@" + vdpi) : "未创建").append("\n");
-        sb.append("小窗：").append(overlay != null && overlay.isShowing()
-                ? ("显示中 @" + overlay.getTargetDisplayId() + "  " + overlay.getWindowX() + ","
-                + overlay.getWindowY() + " " + overlay.getWindowW() + "×" + overlay.getWindowH()
-                + " [" + overlay.getModeName() + "] rot=" + overlay.getRotation())
-                : "未显示").append("\n");
-        sb.append("接口暴露（HTTP 18502）：").append(exposeOn ? "开" : "关").append("\n");
+        if (statusHeadline == null) return;
+
+        boolean granted = Settings.canDrawOverlays(this);
+        int shzState;
         String shz;
         try {
             if (Shizuku.pingBinder()) {
-                int uid = -1;
-                try { uid = Shizuku.getUid(); } catch (Throwable t) { /* ignore */ }
                 int perm = -1;
                 try { perm = Shizuku.checkSelfPermission(); } catch (Throwable t) { /* ignore */ }
-                shz = "已连接 uid=" + uid + " 权限=" + (perm == PackageManager.PERMISSION_GRANTED ? "允许" : "未允许");
+                shzState = perm == PackageManager.PERMISSION_GRANTED ? 2 : 1;
+                shz = "已连接 · " + (shzState == 2 ? "已允许" : "未允许");
             } else {
+                shzState = 0;
                 shz = "未连接";
             }
         } catch (Throwable t) {
+            shzState = -1;
             shz = "不可用";
         }
-        sb.append("Shizuku（用于启动 daemon）：").append(shz).append("\n");
-        statusTv.setText(sb.toString());
+
+        statusDot.setBackground(makeCircle(connected ? C_ACCENT : 0xFFC6C6C0));
+        statusHeadline.setText(connected ? "已连接" : "未连接");
+        if (connected) {
+            statusHint.setText("daemon 正在运行");
+        } else if (shzState == 2) {
+            statusHint.setText("daemon 未运行，点「启动 daemon」");
+        } else if (shzState == 1) {
+            statusHint.setText("Shizuku 已连接，启动时需允许权限");
+        } else if (shzState == 0) {
+            statusHint.setText("Shizuku 未连接，daemon 需手动启动");
+        } else {
+            statusHint.setText("Shizuku 不可用，daemon 需手动启动");
+        }
+
+        statusPerm.setText(granted ? "已授权" : "未授权 · 去开启");
+        statusPerm.setTextColor(granted ? C_INK : C_ACCENT);
+        statusScreen.setText(vdId >= 0 ? (vw + "×" + vh + " · id " + vdId) : "未创建");
+        if (overlay != null && overlay.isShowing()) {
+            String where = overlay.getTargetDisplayId() == OverlayWindow.PHYSICAL_DISPLAY_MAIN
+                    ? "主屏" : "副屏";
+            statusWindow.setText(where + " · " + overlay.getModeName());
+        } else {
+            statusWindow.setText("未显示");
+        }
+        statusShizuku.setText(shz);
+        statusShizuku.setTextColor(shzState == 2 ? C_INK : shzState == 1 ? C_ACCENT : C_INK2);
+
+        if (startDaemonBtn != null) {
+            applyButtonStyle(startDaemonBtn, connected ? STYLE_OUTLINE : STYLE_PRIMARY);
+        }
+        if (exposeSwitch != null && exposeSwitch.isChecked() != exposeOn) {
+            exposeSwitch.setChecked(exposeOn);
+        }
+        updateSizeUi();
     }
 
     private void log(final String s) {
@@ -1060,6 +1353,19 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
             public void run() {
                 if (logTv != null) {
                     logTv.append(s + "\n");
+                    if (logScroll != null) {
+                        logScroll.post(new Runnable() {
+                            public void run() {
+                                // 只滚日志框自身，不把焦点交给日志；fullScroll() 会抢焦点，
+                                // 导致外层页面跟着把日志滚进视野（每点一次按钮页面就往下跳）。
+                                View child = logScroll.getChildAt(0);
+                                if (child == null) return;
+                                int viewport = logScroll.getHeight()
+                                        - logScroll.getPaddingTop() - logScroll.getPaddingBottom();
+                                logScroll.scrollTo(0, Math.max(0, child.getHeight() - viewport));
+                            }
+                        });
+                    }
                     refreshStatus();
                 }
             }

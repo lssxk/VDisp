@@ -1,0 +1,4 @@
+# VDisp 虚拟屏 —— DSH host 插件：注册 12 个 vd_* 工具并注入简短的系统提示。
+- insert:
+    - id: vdisp-dsh
+      name: vdisp-dsh

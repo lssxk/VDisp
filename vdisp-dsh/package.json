@@ -1,0 +1,30 @@
+{
+  "name": "vdisp-dsh",
+  "version": "3.3.0",
+  "private": true,
+  "type": "module",
+  "description": "VDisp 虚拟屏的 DSH 插件：把 VDisp daemon 的虚拟屏能力注册为 vd_* 工具供 AI 调用。",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib/index.js",
+    "assets/vdisp.dex",
+    "assets/vdisp_start.sh",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "VDisp virtual display",
+    "description": "Registers VDisp virtual-display daemon capabilities as vd_* tools: create a display, launch apps, dump the view tree, take screenshots, and tap, swipe, or type."
+  }
+}

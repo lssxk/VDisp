@@ -53,9 +53,9 @@ VDisp 利用 Android 的 `VirtualDisplay` API，在**不安装任何额外模块
 │                                                                        │
 │   ┌───────────────────────────────┐      ┌─────────────────────────┐   │
 │   │  VDisp App（控制台）           │      │  悬浮小窗 OverlayWindow  │   │
-│   │  ① 申请权限  ①b 启动 daemon    │      │  ┌───────────────────┐  │   │
-│   │  ② ping  ③/③b 创建虚拟屏       │      │  │ TextureView        │  │   │
-│   │  ④/④b 显示小窗  ⑤ 隐藏   ⑦ 关闭 │◄────►│  │ （虚拟屏的 Surface）│  │   │
+│   │  悬浮窗授权  daemon 启动        │      │  ┌───────────────────┐  │   │
+│   │  检测连接  预设 创建虚拟屏       │      │  │ TextureView        │  │   │
+│   │  主/副屏显示  隐藏  关闭虚拟屏   │◄────►│  │ （虚拟屏的 Surface）│  │   │
 │   │  ⑧ ui_dump  ⑨ 选 App 启动      │Binder│  └───────────────────┘  │   │
 │   └───────────────┬───────────────┘      └─────────────────────────┘   │
 │                   │  Binder 6 事务 + 调度                               │
@@ -85,7 +85,7 @@ VDisp 利用 Android 的 `VirtualDisplay` API，在**不安装任何额外模块
 
 - Android 11+（API 30+），已在 Android 15（vivo）真机实测。
 - 一个能以 **shell（uid 2000）** 身份运行进程的入口，二选一：
-  - **Shizuku 或兼容服务**（如 Stellar）：装好后在 App 里点「①b 启动 daemon」即可；
+  - **Shizuku 或兼容服务**（如 Stellar）：装好后在 App 里点「启动 daemon」即可；
   - **adb / 任意 shell 终端**：用 `adb shell` 手动跑 daemon 启动脚本（见下）。
 - 构建时需要 Android SDK 的 `android.jar`（platform 35）与 `build-tools` 的 `aapt2 / d8 / apksigner`，以及 OpenJDK。
 
@@ -118,7 +118,7 @@ appops set com.vdisp.app SYSTEM_ALERT_WINDOW allow
 am start -n com.vdisp.app/.MainActivity
 ```
 
-在控制台里：① 申请悬浮窗权限 → ①b 启动 daemon（或先 `adb shell` 手动启动）→ ③/③b 创建虚拟屏 → ④/④b 显示小窗。
+在控制台里：授权悬浮窗权限 → 启动 daemon（或先 `adb shell` 手动启动）→ 选择预设并创建虚拟屏 → 主屏显示 / 副屏显示。
 
 用 adb 手动启动 daemon（不依赖 Shizuku）：
 
@@ -166,22 +166,21 @@ curl -s -H "X-VDisp-Key: $KEY" -X POST http://127.0.0.1:18502/cmd -d '{"cmd":"ui
 
 ---
 
-## 控制台按钮
+## 控制台
 
-| 按钮 | 作用 |
+| 控件 | 作用 |
 |---|---|
-| ① 申请悬浮窗权限 | 跳转系统授权页（`SYSTEM_ALERT_WINDOW`） |
-| ①b 启动 daemon（Shizuku · shell 身份） | 通过 Shizuku 以 uid 2000 释放并启动 daemon（首次会弹授权） |
-| ② 探测 daemon（ping） | 检查 Binder 是否连通 |
-| ③ / ③b 创建虚拟屏 | 按「主屏大小 1080×2400」或「副屏大小 422×682」创建 |
-| ③c 创建虚拟屏（1.5K） | 按 1.5K 预设 1260×2100@560（比例取 OriginOS 6 默认小窗 3:5）创建 |
-| ④ / ④b 显示小窗 | 在物理屏 0 / 物理屏 1（副屏）显示悬浮窗 |
-| ⑤ 隐藏小窗 | 仅隐藏窗口，虚拟屏与 App 继续运行 |
-| ⑥ 启动示例 App（计算器 / 系统设置） | 在虚拟屏里启动一个演示 App（优先计算器，否则系统设置） |
-| ⑦ 关闭小窗 | **同时销毁虚拟屏**（虚拟屏内的 App 会退出） |
-| ⑧ 查询控件树 | 打印 `ui_dump` 前 300 字 |
-| ⑨ 选择 App 启动到虚拟屏 | 从已安装 App 列表中选一个启动到虚拟屏 |
-| 开关：暴露给 Operit 的接口（HTTP 18502） | 开 = HTTP 可用；关 = 全部返回 403（Binder/TCP 不受影响） |
+| 状态卡「悬浮窗权限」 | 未授权时点「未授权 · 去开启」跳转系统授权页（`SYSTEM_ALERT_WINDOW`） |
+| 启动 daemon / 检测连接 | 通过 Shizuku 以 uid 2000 释放并启动 daemon（首次会弹授权）/ 检查 Binder 是否连通 |
+| 预设：主屏 / 副屏 / 1.5K | 主屏 1080×2400@480、副屏 422×682@180、1.5K 1260×2100@560（比例取 OriginOS 6 默认小窗 3:5） |
+| 创建虚拟屏 | 按当前选中的预设创建；预设也可在 `MainActivity` 里改 |
+| 主屏显示 / 副屏显示 | 在物理屏 0 / 物理屏 1（副屏）显示悬浮窗 |
+| 隐藏小窗 | 仅隐藏窗口，虚拟屏与 App 继续运行 |
+| 关闭虚拟屏 | **同时销毁虚拟屏**（虚拟屏内的 App 会退出） |
+| 选择 App 启动 | 从已安装 App 列表中选一个启动到虚拟屏 |
+| 示例 App | 在虚拟屏里启动一个演示 App（优先计算器，否则系统设置） |
+| 查询控件树 | 打印 `ui_dump` 前 300 字 |
+| 接口开关「本地接口」 | 开 = HTTP 18502 可用；关 = 全部返回 403（Binder/TCP 不受影响） |
 
 > 按钮里的尺寸（1080×2400@480、422×682@180）是默认预设，可在源码 `MainActivity` / `DaemonBridge` 里改。
 
@@ -245,7 +244,7 @@ VDisp/
 | 依赖 | Shizuku API 13.0.0（MIT，已随仓库） |
 
 已实测场景：三态切换、拖动/缩放、触控转发（竖屏+横屏）、`ui_dump`、`screenshot`、
-`launch`/`start`、接口开关 403、外屏 180dpi、daemon 内嵌 assets 跨目录启动、⑦ 关闭小窗并销毁虚拟屏。
+`launch`/`start`、接口开关 403、外屏 180dpi、daemon 内嵌 assets 跨目录启动、控制台「关闭虚拟屏」并销毁虚拟屏。
 
 已知限制：
 

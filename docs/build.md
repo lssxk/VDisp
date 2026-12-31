@@ -77,7 +77,7 @@ appops set com.vdisp.app SYSTEM_ALERT_WINDOW allow
 ### 方式 A：App 内通过 Shizuku（推荐）
 
 1. 设备上有 Shizuku 或兼容服务（如 Stellar）在运行；
-2. 打开 VDisp 控制台 → 点 **①b 启动 daemon（Shizuku · shell 身份）**；
+2. 打开 VDisp 控制台 → 点 **启动 daemon**；
 3. 首次会弹「授权请求」，选「始终允许」；
 4. 日志出现 `daemon 已启动并连接` 即可。
 

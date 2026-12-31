@@ -4,8 +4,9 @@ daemon/build/
 plugin/build/
 **/*.apk
 **/*.dex
-# dsh-go 插件自带 daemon dex（随插件分发，需要入库）
+# dsh-go / DSH 插件自带 daemon dex（随插件分发，需要入库）
 !vdisp-dshgo/assets/vdisp.dex
+!vdisp-dsh/assets/vdisp.dex
 **/*.toolpkg
 **/*.idsig
 **/*.class
