@@ -53,7 +53,9 @@ function androidShellCommand() {
     `for d in ${dirList}; do if [ -s "$d/vdisp.dex" ]; then cp -f "$d/vdisp.dex" $D/vdisp.dex.new && mv -f $D/vdisp.dex.new $D/vdisp.dex; ` +
     'cp -f "$d/vdisp_start.sh" $D/vdisp_start.sh.new 2>/dev/null && mv -f $D/vdisp_start.sh.new $D/vdisp_start.sh; break; fi; done; ' +
     'chmod 755 $D/vdisp_start.sh 2>/dev/null; ' +
-    'if [ -f $D/vdisp.pid ]; then kill $(cat $D/vdisp.pid) 2>/dev/null; fi; ' +
+    // v3.2.3：pid 会被系统循环复用，kill 前校验 /proc/<pid>/cmdline 是 com.vdisp.Daemon，避免误杀无关进程
+    'P=$(cat $D/vdisp.pid 2>/dev/null); ' +
+    'if [ -n "$P" ] && [ -d /proc/$P ] && tr "\\0" " " < /proc/$P/cmdline 2>/dev/null | grep -q "com.vdisp.Daemon"; then kill $P 2>/dev/null; sleep 1; fi; ' +
     'nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid'
   )
 }
@@ -107,6 +109,9 @@ function trySpawnStart() {
       const cmd = `D=/data/local/tmp; ` +
         (dex ? `cp -f "${dex}" $D/vdisp.dex; ` : '') +
         `cp -f "${script}" $D/vdisp_start.sh; chmod 755 $D/vdisp_start.sh; ` +
+        // v3.2.3：旧 daemon 仍在跑（旧版/卡死）时按 cmdline 身份校验后先结束它，再启动；pid 被复用时不动
+        `P=$(cat $D/vdisp.pid 2>/dev/null); ` +
+        `if [ -n "$P" ] && [ -d /proc/$P ] && tr "\\0" " " < /proc/$P/cmdline 2>/dev/null | grep -q "com.vdisp.Daemon"; then kill $P 2>/dev/null; sleep 1; fi; ` +
         `nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid`
       const child = spawn(bin, ['-c', cmd], { detached: true, stdio: 'ignore' })
       child.unref()

@@ -978,6 +978,9 @@ public class MainActivity extends Activity implements OverlayWindow.Listener, Vd
                     pushFileViaShizuku(readAsset("vdisp.dex"), "/data/local/tmp/vdisp.dex.new");
                     pushFileViaShizuku(readAsset("vdisp_start.sh"), "/data/local/tmp/vdisp_start.sh.new");
                     String script = "D=/data/local/tmp; "
+                            // v3.2.3：先按 cmdline 身份校验结束旧 daemon（pid 会被系统复用，不能盲杀）
+                            + "P=$(cat $D/vdisp.pid 2>/dev/null); "
+                            + "if [ -n \"$P\" ] && [ -d /proc/$P ] && tr '\\0' ' ' < /proc/$P/cmdline 2>/dev/null | grep -q 'com.vdisp.Daemon'; then kill $P 2>/dev/null; sleep 1; fi; "
                             + "mv -f $D/vdisp.dex.new $D/vdisp.dex; "
                             + "mv -f $D/vdisp_start.sh.new $D/vdisp_start.sh; "
                             + "chmod 755 $D/vdisp_start.sh 2>/dev/null; "

@@ -2,6 +2,22 @@
 
 本项目用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [3.2.3] — 2026-12-31
+
+### 修复
+- **daemon 自动拉起误判 already-running（pid 被系统复用）**：`/data/local/tmp/vdisp.pid` 会在 daemon 退出/重启手机后残留，
+  旧 pid 被无关进程（如 `com.vivo.musicwidgetmix`）占用时，只看 `/proc/<pid>` 存在会误判为 daemon 在跑 →
+  跳过启动 → 5 秒后 `vd_*` 报 `daemon unreachable`。
+  - Operit 插件（`plugin/packages/vdisp_tools.js`）：already-running 判定改为同时校验
+    `/proc/<pid>/cmdline` 是 `com.vdisp.Daemon`（不是就按过期 pid 重新启动）；
+    并且 already-running 判定通过但 ping 5s 仍不通时，强制重启 daemon 一次（先按身份 kill 旧实例再启动）。
+  - `tools/deploy_and_start.sh`（及成品副本）：`stop` / `status` / already-running 判断都改用 `is_daemon_pid()`
+    校验 cmdline；`stop` 后删除 pid 文件。
+  - dsh-go 插件 `vdisp-dshgo/`、DSH 插件 `vdisp-dsh/`：`kill $(cat vdisp.pid)` 前校验 cmdline，
+    避免 pid 被复用时误杀无关进程；`trySpawnStart` 也补上按身份结束旧 daemon。
+  - App「①b 启动 daemon（Shizuku）」：启动前按 cmdline 身份校验结束旧 daemon，避免端口被旧实例占用。
+- 版本号统一升至 **3.2.3**（App `versionCode 5`、Operit 插件、dsh-go / DSH 插件）。
+
 ## [3.2.2] — 2026-12-30
 
 ### 新增

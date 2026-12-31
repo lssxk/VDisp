@@ -196,31 +196,60 @@ async function runAndroidShell(cmd, timeoutMs) {
 
 var vdStartInFlight = null;
 
+/**
+ * v3.2.3：pid 会被系统循环复用（pid_max=32768），只看 /proc/<pid> 存在会把无关进程误判成 daemon。
+ * 判断“daemon 在跑”必须同时校验 /proc/<pid>/cmdline 里是 com.vdisp.Daemon。
+ * 命中时 shell 变量 P 保留该 pid。
+ */
+var VD_DAEMON_PID_CHECK = "P=$(cat $D/vdisp.pid 2>/dev/null); [ -n \"$P\" ] && [ -d /proc/$P ] && tr '\\0' ' ' < /proc/$P/cmdline 2>/dev/null | grep -q 'com.vdisp.Daemon'";
+
+/**
+ * 生成“部署 + 拉起 daemon”的 shell 命令。
+ * force=false：pid 确认是 daemon 才输出 already-running；否则启动。
+ * force=true ：不看 already-running，先按 cmdline 身份校验杀掉旧 daemon（避免端口冲突）再启动。
+ */
+function buildStartCmd(force) {
+    var cands = VDISP_DEX_CANDIDATES.map(function (p) { return "'" + p + "'"; }).join(" ");
+    var cmd = ""
+        + "D=/data/local/tmp; "
+        + "for c in " + cands + "; do if [ -s \"$c\" ]; then cp -f \"$c\" $D/vdisp.dex.new && mv -f $D/vdisp.dex.new $D/vdisp.dex; break; fi; done; "
+        + "if [ ! -s $D/vdisp_start.sh ]; then echo '" + VDISP_START_SH_B64 + "' | base64 -d > $D/vdisp_start.sh; fi; "
+        + "chmod 755 $D/vdisp_start.sh 2>/dev/null; "
+        + "if [ -s $D/vdisp.dex ] && [ -s $D/vdisp_start.sh ]; then ";
+    if (force) {
+        cmd += "  if " + VD_DAEMON_PID_CHECK + "; then kill $P 2>/dev/null; sleep 1; fi; ";
+    } else {
+        cmd += "  if " + VD_DAEMON_PID_CHECK + "; then echo already-running pid=$P; ";
+    }
+    cmd += ""
+        + "  else nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid; echo started pid=$(cat $D/vdisp.pid); fi; "
+        + "else echo missing-dex-or-script; fi";
+    return cmd;
+}
+
+/** 轮询 ping daemon，最多约 5 秒。 */
+async function waitDaemonUp() {
+    for (var i = 0; i < 10; i++) {
+        await new Promise(function (r) { setTimeout(r, 500); });
+        var ping = await rawVdCall({ cmd: "ping", key: VDISP_KEY });
+        try {
+            var o = JSON.parse(ping);
+            if (o && o.ok) return true;
+        } catch (e) { /* ignore */ }
+    }
+    return false;
+}
+
 /** 部署并拉起 daemon（shell 身份）；单飞，避免并发工具调用重复拉起。 */
 function startDaemon() {
     if (vdStartInFlight) return vdStartInFlight;
     vdStartInFlight = (async function () {
-        var cands = VDISP_DEX_CANDIDATES.map(function (p) { return "'" + p + "'"; }).join(" ");
-        var cmd = ""
-            + "D=/data/local/tmp; "
-            + "for c in " + cands + "; do if [ -s \"$c\" ]; then cp -f \"$c\" $D/vdisp.dex.new && mv -f $D/vdisp.dex.new $D/vdisp.dex; break; fi; done; "
-            + "if [ ! -s $D/vdisp_start.sh ]; then echo '" + VDISP_START_SH_B64 + "' | base64 -d > $D/vdisp_start.sh; fi; "
-            + "chmod 755 $D/vdisp_start.sh 2>/dev/null; "
-            + "if [ -s $D/vdisp.dex ] && [ -s $D/vdisp_start.sh ]; then "
-            + "  if [ -f $D/vdisp.pid ] && [ -d /proc/$(cat $D/vdisp.pid) ]; then echo already-running pid=$(cat $D/vdisp.pid); "
-            + "  else nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid; echo started pid=$(cat $D/vdisp.pid); fi; "
-            + "else echo missing-dex-or-script; fi";
-        var out = await runAndroidShell(cmd, 20000);
+        await runAndroidShell(buildStartCmd(false), 20000);
         // 等 daemon 端口起来（最多约 5s）
-        for (var i = 0; i < 10; i++) {
-            await new Promise(function (r) { setTimeout(r, 500); });
-            var ping = await rawVdCall({ cmd: "ping", key: VDISP_KEY });
-            try {
-                var o = JSON.parse(ping);
-                if (o && o.ok) return true;
-            } catch (e) { /* ignore */ }
-        }
-        return false;
+        if (await waitDaemonUp()) return true;
+        // 加固（v3.2.3）：already-running 判定过了但 ping 不通（daemon 卡死/版本不符）→ 强制重启一次
+        await runAndroidShell(buildStartCmd(true), 20000);
+        return await waitDaemonUp();
     })().catch(function () { return false; }).then(function (r) {
         vdStartInFlight = null;
         return r;
