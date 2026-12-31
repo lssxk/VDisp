@@ -7,7 +7,7 @@ METADATA
         "zh": "虚拟屏工具",
         "en": "Virtual Display Tools"
     },
-    "description": "VDisp 虚拟屏的 AI 工具：创建/销毁虚拟屏、点击/滑动/输入、启动应用到虚拟屏、读取虚拟屏控件树、截图、控制物理屏小窗。v2 通过 daemon 的 HTTP 127.0.0.1:18502 执行。daemon 未运行会自动拉起；手动启动 daemon 必须用 setsid 脱离 shell 会话（普通 nohup 会在 shell 命令结束后被回收）。",
+    "description": "VDisp 虚拟屏的 AI 工具：创建/销毁虚拟屏、点击/滑动/输入、启动应用到虚拟屏、读取虚拟屏控件树、截图、控制物理屏小窗。v2 通过 daemon 的 HTTP 127.0.0.1:18502 执行。daemon 启动流程（固定，禁止自行探索）：① 先调 vd_state 探测 daemon 是否在运行；② 未运行（unreachable）→ 直接执行启动脚本，不要去文件系统里找/扫、不要遍历 /proc、不要翻源码；③ 启动脚本随 APK 分发：APK 内相对位置 assets/vdisp_start.sh（部署后 /data/local/tmp/vdisp_start.sh）；④ setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &（普通 nohup 会被 shell 回收）；⑤ 等 1–2 秒后重试 vd_state，成功再继续原操作。daemon 未运行会自动拉起；手动启动 daemon 必须用 setsid 脱离 shell 会话。",
     "category": "Utility",
     "tools": [
         {

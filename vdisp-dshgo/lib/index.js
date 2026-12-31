@@ -492,7 +492,7 @@ export function apply(ctx) {
                 '操作虚拟屏用插件工具：vd_create / vd_state / vd_destroy / vd_tap / vd_longpress / vd_swipe / vd_text / vd_key / vd_launch / vd_ui_dump / vd_screenshot / vd_overlay。',
                 'AI 创建虚拟屏后 App 会自动在后台显示悬浮小窗，不需要用户手动打开 VDisp。',
                 '如果 vd_* 工具返回 ok:false 且带 hint.tool = android_shell：先调用 android_shell 工具执行 hint.command 启动 daemon（可能需要用户确认一次），然后再重试原工具。',
-                '手动启动 daemon 必须脱离当前 shell 会话（普通 `nohup ... &` 在 android_shell 命令结束后会被回收）：用 `setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &`。',
+                'daemon 启动流程（固定，禁止自行探索）：① 先调 vd_state 探测 daemon 是否在运行；② 未运行（unreachable）→ 直接执行启动脚本，不要去文件系统里找/扫、不要遍历 /proc、不要翻源码；③ 启动脚本随 APK 分发：APK 内相对位置 assets/vdisp_start.sh（部署后 /data/local/tmp/vdisp_start.sh）；④ 手动启动必须用 setsid 脱离 shell 会话（普通 `nohup ... &` 会被回收）：`setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &`；⑤ 等 1–2 秒后重试 vd_state。',
                 '截图后返回 savedPath；读取该文件即可查看画面。',
               ].join('\n'),
           }),

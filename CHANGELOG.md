@@ -2,6 +2,16 @@
 
 本项目用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [3.2.4] — 2026-12-31
+
+### 文档 / 说明
+- 插件说明新增「daemon 启动流程（固定，禁止自行探索）」：先用 `vd_state` 探测 daemon 是否在运行；
+  未运行（unreachable）→ 直接执行启动脚本，不要扫描文件系统 / 遍历 `/proc` / 翻源码。
+  启动脚本随 APK 分发：APK 内相对位置 `assets/vdisp_start.sh`（部署后 `/data/local/tmp/vdisp_start.sh`）；
+  `setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &`
+  启动后等 1–2 秒重试 `vd_state`。
+  Operit 插件（`vdisp_tools.js` / `manifest.json`）、dsh-go、DSH 插件说明均已同步；版本号 3.2.4。
+
 ## [3.2.3] — 2026-12-31
 
 ### 修复

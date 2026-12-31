@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_version": "2.0.1",
   "toolpkg_id": "com.vdisp.bridge",
-  "version": "3.2.3",
+  "version": "3.2.4",
   "author": ["VDisp"],
   "main": "main.js",
   "display_name": {
@@ -10,7 +10,7 @@
     "en": "VDisp Bridge"
   },
   "description": {
-    "zh": "把 VDisp 独立 App / shell 守护进程的虚拟屏能力包装成 AI 可调用的工具（HTTP 18502；daemon 未运行会自动拉起，手动启动用 setsid）",
+    "zh": "把 VDisp 独立 App / shell 守护进程的虚拟屏能力包装成 AI 可调用的工具（HTTP 18502；daemon 启动流程：vd_state 探测 → 未运行直接用启动脚本（随 APK 的 assets/vdisp_start.sh 部署为 /data/local/tmp/vdisp_start.sh，setsid 启动），不要扫描文件系统）",
     "en": "Bridge tools for VDisp app and shell daemon (HTTP 18502)"
   },
   "subpackages": [

@@ -9,7 +9,7 @@
 #
 # 用法：
 #   vdisp_start.sh [--w=1080 --h=2400 --dpi=480 --name=vdisp --port=18500 --fport=18501]
-# 前台运行；要常驻请用 nohup ... &
+# 前台运行；要常驻请用 setsid ... &（普通 nohup 在 android_shell 等环境命令结束后会被回收）
 
 DEX="${VDISP_DEX:-/data/local/tmp/vdisp.dex}"
 ENVFILE="${VDISP_ENVFILE:-/data/local/tmp/vdisp_env.sh}"
