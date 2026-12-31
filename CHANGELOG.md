@@ -2,6 +2,22 @@
 
 本项目用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [3.2.5] — 2026-12-31
+
+### 新增
+- **无障碍输入通道**：daemon 的 shell UiAutomation 不可用（被占用/连接失败）时，`text` 命令依次回退：
+  UiAutomation → App 无障碍服务（`VdAccessibilityService`，ACTION_SET_TEXT，支持中文）→ `input text`（仅 ASCII）。
+  - 新增 `app/src/com/vdisp/app/VdAccessibilityService.java`（`getWindowsOnAllDisplays` → `findFocus(FOCUS_INPUT)` → `ACTION_SET_TEXT`）；
+  - Manifest 声明无障碍服务；daemon 经 shell 广播 `com.vdisp.app.UI_SET_TEXT` 唤醒（`VdIpc.ACTION_UI_SET_TEXT`、`VdBridgeReceiver`；`VdBridgeProvider` 的 `setText` 备用）；
+  - `res/xml/accessibility_service_config.xml` 去掉 `flagRequestAccessibilityButton` —— 不再在屏幕上显示无障碍悬浮按钮；
+  - `tools/deploy_and_start.sh` 新增 `a11y` 子命令：`cmd appops set <pkg> ACCESS_RESTRICTED_SETTINGS allow`
+    + 合并写 `enabled_accessibility_services` + `accessibility_enabled 1`（参考 CodexGo `SolRomAdapter` 的做法；被 ROM 拦截则提示手动开启）；
+    顺带把脚本里的 `nohup` 启动改成 `setsid`。
+
+### 整理 / 发布
+- 版本号统一升至 **3.2.5**（App `versionCode 7`、Operit 插件、dsh-go / DSH 插件）。
+- 成品整理到 `成品/v3.2.5/`；仓库同步到项目根目录。
+
 ## [3.2.4] — 2026-12-31
 
 ### 文档 / 说明

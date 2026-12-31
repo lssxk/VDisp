@@ -46,6 +46,10 @@ public final class VdIpc {
     /** daemon → App：虚拟屏已销毁，收起后台小窗。 */
     public static final String ACTION_HIDE_OVERLAY = "com.vdisp.app.HIDE_OVERLAY";
     public static final String EXTRA_DISPLAY = "display";
+    /** 无障碍输入通道：文本内容（EXTRA_DISPLAY = 目标虚拟屏 displayId）。 */
+    public static final String EXTRA_TEXT = "text";
+    /** daemon → App：让 App 的无障碍服务在虚拟屏焦点输入框执行 ACTION_SET_TEXT（UiAutomation 不可用时的输入通道）。 */
+    public static final String ACTION_UI_SET_TEXT = "com.vdisp.app.UI_SET_TEXT";
 
     private VdIpc() {}
 }

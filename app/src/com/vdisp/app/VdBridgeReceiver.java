@@ -39,6 +39,12 @@ public class VdBridgeReceiver extends BroadcastReceiver {
         }
         if (VdIpc.ACTION_HIDE_OVERLAY.equals(action)) {
             OverlayService.requestHide();
+            return;
+        }
+        if (VdIpc.ACTION_UI_SET_TEXT.equals(action)) {
+            int display = intent.getIntExtra(VdIpc.EXTRA_DISPLAY, -1);
+            String text = intent.getStringExtra(VdIpc.EXTRA_TEXT);
+            VdAccessibilityService.setText(display, text == null ? "" : text);
         }
     }
 }

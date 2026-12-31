@@ -1,6 +1,6 @@
 {
   "name": "local-vdisp",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">VDisp</string>
     <string name="acc_desc">读取虚拟屏内应用的控件树，供 AI 操作使用</string>
+    <string name="acc_label">VDisp 无障碍输入</string>
 </resources>

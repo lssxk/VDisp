@@ -35,6 +35,19 @@ public class VdBridgeProvider extends ContentProvider {
                 out.putString("err", "uid " + uid + " not allowed");
                 return out;
             }
+            // 无障碍输入：daemon（shell）→ App 的 VdAccessibilityService 在虚拟屏焦点输入框执行 ACTION_SET_TEXT
+            if ("setText".equals(method) && extras != null) {
+                int displayId = extras.getInt(VdIpc.EXTRA_DISPLAY, -1);
+                String text = extras.getString(VdIpc.EXTRA_TEXT, "");
+                boolean ok = VdAccessibilityService.setText(displayId, text);
+                out.putBoolean("ok", ok);
+                if (!ok) {
+                    out.putString("err", VdAccessibilityService.isConnected()
+                            ? "setText failed (no editable focus on display " + displayId + ")"
+                            : "accessibility service not enabled");
+                }
+                return out;
+            }
             if (!"endpoint".equals(method) || extras == null) {
                 out.putBoolean("ok", false);
                 out.putString("err", "unknown method " + method);

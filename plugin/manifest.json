@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_version": "2.0.1",
   "toolpkg_id": "com.vdisp.bridge",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "author": ["VDisp"],
   "main": "main.js",
   "display_name": {

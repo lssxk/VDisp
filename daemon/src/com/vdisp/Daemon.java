@@ -731,11 +731,32 @@ public class Daemon {
                         res.put("ok", true);
                         res.put("method", "ui_automation");
                     } catch (Throwable t) {
-                        // 回退：input text（仅 ASCII）
-                        String out = exec("/system/bin/input", "-d", "" + id, "text", text);
-                        res.put("ok", true);
-                        res.put("method", "input");
-                        res.put("out", out);
+                        // 回退 1：App 的无障碍服务（VdAccessibilityService，ACTION_SET_TEXT，支持中文）
+                        // 走 broadcastToApp（ContentResolver.call 会因 calling package=android 与 uid 2000 不匹配被拒）
+                        boolean a11yOk = false;
+                        String a11yErr = "";
+                        try {
+                            Intent it = new Intent(VdIpc.ACTION_UI_SET_TEXT);
+                            it.setPackage(appPkg);
+                            it.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+                            it.putExtra(VdIpc.EXTRA_DISPLAY, id);
+                            it.putExtra(VdIpc.EXTRA_TEXT, text);
+                            a11yOk = broadcastToApp(it);
+                            if (!a11yOk) a11yErr = "broadcast failed";
+                        } catch (Throwable tt) {
+                            a11yErr = String.valueOf(tt);
+                        }
+                        if (a11yOk) {
+                            res.put("ok", true);
+                            res.put("method", "accessibility");
+                        } else {
+                            // 回退 2：input text（仅 ASCII）
+                            String out = exec("/system/bin/input", "-d", "" + id, "text", text);
+                            res.put("ok", true);
+                            res.put("method", "input");
+                            res.put("out", out);
+                            if (a11yErr != null && !a11yErr.isEmpty()) res.put("a11y_err", a11yErr);
+                        }
                     }
                     break;
                 }

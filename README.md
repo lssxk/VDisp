@@ -131,6 +131,15 @@ adb shell setsid sh /data/local/tmp/vdisp_start.sh --w=1080 --h=2400 --dpi=480 \
     >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &
 ```
 
+用 shell 自动给 App 开无障碍（v3.2.4 起，可选；UiAutomation 不可用时用它做中文文字输入）：
+
+```bash
+adb shell sh tools/deploy_and_start.sh a11y   # 受限设置放行 + 合并写 enabled_accessibility_services
+```
+
+> 部分 ROM（vivo/小米等）会拦截 shell 写 `enabled_accessibility_services`，此时请到 系统设置 → 无障碍 → 已下载的服务 → VDisp 无障碍输入 手动开启；
+> 小米等还需在开发者选项里启用「USB 调试（安全设置）」。
+
 插件（按需装一个或都装）：
 
 - Operit：导入 `plugin/build/vdisp_bridge.toolpkg`；

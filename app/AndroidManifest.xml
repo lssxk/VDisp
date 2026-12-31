@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.vdisp.app"
-    android:versionCode="6"
-    android:versionName="3.2.4">
+    android:versionCode="7"
+    android:versionName="3.2.5">
 
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
 
@@ -66,8 +66,25 @@
                 <action android:name="com.vdisp.app.VD_SERVER_READY" />
                 <action android:name="com.vdisp.app.SHOW_OVERLAY" />
                 <action android:name="com.vdisp.app.HIDE_OVERLAY" />
+                <action android:name="com.vdisp.app.UI_SET_TEXT" />
             </intent-filter>
         </receiver>
+
+        <!-- 无障碍输入通道（App 进程）：daemon 的 shell UiAutomation 不可用时，
+             经 VdBridgeProvider.call("setText") 对虚拟屏焦点输入框执行 ACTION_SET_TEXT（支持中文）。
+             需在 系统设置 → 无障碍 里启用 VDisp。 -->
+        <service
+            android:name=".VdAccessibilityService"
+            android:exported="true"
+            android:label="@string/acc_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
 
         <!-- Shizuku 客户端标记 -->
         <meta-data
