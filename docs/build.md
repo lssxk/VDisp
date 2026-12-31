@@ -91,9 +91,11 @@ App 会从自己的 APK assets 读出 `vdisp.dex` 与 `vdisp_start.sh`，以 she
 adb push daemon/build/vdisp.dex /data/local/tmp/vdisp.dex
 adb push app/assets/vdisp_start.sh /data/local/tmp/vdisp_start.sh
 adb shell chmod 755 /data/local/tmp/vdisp_start.sh
-adb shell "nohup sh /data/local/tmp/vdisp_start.sh --w=1080 --h=2400 --dpi=480 \
-    >> /data/local/tmp/vdisp.log 2>&1 & echo \$! > /data/local/tmp/vdisp.pid"
+adb shell "setsid sh /data/local/tmp/vdisp_start.sh --w=1080 --h=2400 --dpi=480 \
+    >> /data/local/tmp/vdisp.log 2>&1 < /dev/null & echo \$! > /data/local/tmp/vdisp.pid"
 ```
+
+> 必须 `setsid` 脱离 shell 会话：普通 `nohup ... &` 在 android_shell（命令结束会回收进程组）里 daemon 活不下来。
 
 查看日志：`adb shell cat /data/local/tmp/vdisp.log`（每行以 `VDISP ` 开头）。
 

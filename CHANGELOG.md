@@ -18,6 +18,12 @@
   - App「①b 启动 daemon（Shizuku）」：启动前按 cmdline 身份校验结束旧 daemon，避免端口被旧实例占用。
 - 版本号统一升至 **3.2.3**（App `versionCode 5`、Operit 插件、dsh-go / DSH 插件）。
 
+### 文档 / 说明
+- 插件说明补充「手动启动 daemon 必须用 `setsid` 脱离当前 shell 会话」：
+  普通 `nohup ... &` 在 android_shell（每次命令结束会回收进程组）里 daemon 会被回收、活不下来；
+  `setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &` 才能稳定存活。
+  Operit / DSH / dsh-go 插件的说明与 hint 命令、README、docs/build.md 均已同步（launch 命令 nohup → setsid）。
+
 ## [3.2.2] — 2026-12-30
 
 ### 新增

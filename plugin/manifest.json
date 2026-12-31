@@ -10,7 +10,7 @@
     "en": "VDisp Bridge"
   },
   "description": {
-    "zh": "把 VDisp 独立 App / shell 守护进程的虚拟屏能力包装成 AI 可调用的工具（HTTP 18502）",
+    "zh": "把 VDisp 独立 App / shell 守护进程的虚拟屏能力包装成 AI 可调用的工具（HTTP 18502；daemon 未运行会自动拉起，手动启动用 setsid）",
     "en": "Bridge tools for VDisp app and shell daemon (HTTP 18502)"
   },
   "subpackages": [

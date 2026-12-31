@@ -56,7 +56,7 @@ function androidShellCommand() {
     // v3.2.3：pid 会被系统循环复用，kill 前校验 /proc/<pid>/cmdline 是 com.vdisp.Daemon，避免误杀无关进程
     'P=$(cat $D/vdisp.pid 2>/dev/null); ' +
     'if [ -n "$P" ] && [ -d /proc/$P ] && tr "\\0" " " < /proc/$P/cmdline 2>/dev/null | grep -q "com.vdisp.Daemon"; then kill $P 2>/dev/null; sleep 1; fi; ' +
-    'nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid'
+    'setsid sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 < /dev/null & echo $! > $D/vdisp.pid'
   )
 }
 
@@ -112,7 +112,7 @@ function trySpawnStart() {
         // v3.2.3：旧 daemon 仍在跑（旧版/卡死）时按 cmdline 身份校验后先结束它，再启动；pid 被复用时不动
         `P=$(cat $D/vdisp.pid 2>/dev/null); ` +
         `if [ -n "$P" ] && [ -d /proc/$P ] && tr "\\0" " " < /proc/$P/cmdline 2>/dev/null | grep -q "com.vdisp.Daemon"; then kill $P 2>/dev/null; sleep 1; fi; ` +
-        `nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid`
+        `setsid sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 < /dev/null & echo $! > $D/vdisp.pid`
       const child = spawn(bin, ['-c', cmd], { detached: true, stdio: 'ignore' })
       child.unref()
       return true
@@ -492,6 +492,7 @@ export function apply(ctx) {
                 '操作虚拟屏用插件工具：vd_create / vd_state / vd_destroy / vd_tap / vd_longpress / vd_swipe / vd_text / vd_key / vd_launch / vd_ui_dump / vd_screenshot / vd_overlay。',
                 'AI 创建虚拟屏后 App 会自动在后台显示悬浮小窗，不需要用户手动打开 VDisp。',
                 '如果 vd_* 工具返回 ok:false 且带 hint.tool = android_shell：先调用 android_shell 工具执行 hint.command 启动 daemon（可能需要用户确认一次），然后再重试原工具。',
+                '手动启动 daemon 必须脱离当前 shell 会话（普通 `nohup ... &` 在 android_shell 命令结束后会被回收）：用 `setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &`。',
                 '截图后返回 savedPath；读取该文件即可查看画面。',
               ].join('\n'),
           }),

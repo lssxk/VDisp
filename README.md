@@ -126,8 +126,9 @@ am start -n com.vdisp.app/.MainActivity
 adb push daemon/build/vdisp.dex /data/local/tmp/vdisp.dex
 adb push app/assets/vdisp_start.sh /data/local/tmp/vdisp_start.sh
 adb shell chmod 755 /data/local/tmp/vdisp_start.sh
-adb shell nohup sh /data/local/tmp/vdisp_start.sh --w=1080 --h=2400 --dpi=480 \
-    >> /data/local/tmp/vdisp.log 2>&1 &
+# 注意：必须 setsid 脱离 shell 会话；普通 nohup 在 android_shell（命令结束回收进程组）里 daemon 活不下来
+adb shell setsid sh /data/local/tmp/vdisp_start.sh --w=1080 --h=2400 --dpi=480 \
+    >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &
 ```
 
 插件（按需装一个或都装）：

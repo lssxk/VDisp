@@ -7,7 +7,7 @@ METADATA
         "zh": "虚拟屏工具",
         "en": "Virtual Display Tools"
     },
-    "description": "VDisp 虚拟屏的 AI 工具：创建/销毁虚拟屏、点击/滑动/输入、启动应用到虚拟屏、读取虚拟屏控件树、截图、控制物理屏小窗。v2 通过 daemon 的 HTTP 127.0.0.1:18502 执行。",
+    "description": "VDisp 虚拟屏的 AI 工具：创建/销毁虚拟屏、点击/滑动/输入、启动应用到虚拟屏、读取虚拟屏控件树、截图、控制物理屏小窗。v2 通过 daemon 的 HTTP 127.0.0.1:18502 执行。daemon 未运行会自动拉起；手动启动 daemon 必须用 setsid 脱离 shell 会话（普通 nohup 会在 shell 命令结束后被回收）。",
     "category": "Utility",
     "tools": [
         {
@@ -222,7 +222,7 @@ function buildStartCmd(force) {
         cmd += "  if " + VD_DAEMON_PID_CHECK + "; then echo already-running pid=$P; ";
     }
     cmd += ""
-        + "  else nohup sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 & echo $! > $D/vdisp.pid; echo started pid=$(cat $D/vdisp.pid); fi; "
+        + "  else setsid sh $D/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> $D/vdisp.log 2>&1 < /dev/null & echo $! > $D/vdisp.pid; echo started pid=$(cat $D/vdisp.pid); fi; "
         + "else echo missing-dex-or-script; fi";
     return cmd;
 }
