@@ -2,6 +2,29 @@
 
 本项目用 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [3.2.6] — 2026-12-31
+
+### 修复
+- **`vd_text` 中文输入失败**：
+  - daemon → App 的 shell 广播（`UI_SET_TEXT`、`SHOW_OVERLAY` 等）补上 `FLAG_RECEIVER_INCLUDE_BACKGROUND (0x01000000)`：
+    App 在后台时不再被系统按 `Background execution not allowed` 静默丢弃
+    （之前回退广播被跳过，直接落到 `input text`，中文失败）。
+  - `text` 回退分支加日志：`text fallback -> accessibility broadcast ok` / `failed: <err>`；
+    无障碍服务启用后 daemon 的 `text` 返回 `method:"accessibility"`（ACTION_SET_TEXT，支持中文）。
+- **dex 默认使用 APK 携带的**：插件自动拉起 daemon 时改为从已安装 APK 的 `assets/vdisp.dex`、
+  `assets/vdisp_start.sh` 解出（`pm path com.vdisp.app` + `unzip -p`）到 `/data/local/tmp/`，
+  不再从 `/sdcard` 候选目录复制旧 dex（旧候选会覆盖修复后的 dex）。
+  - Operit 插件（`vdisp_tools.js`）、dsh-go（`vdisp-dshgo`）、DSH（`vdisp-dsh`）同步。
+
+### 文档
+- 给 AI 的手册（Operit 插件描述、manifest、dsh-go / DSH system prompt）补充：
+  特定情况下可直接走 HTTP 接口——`POST http://127.0.0.1:18502/cmd`（`Content-Type: application/json`），
+  JSON body 必须带固定 64 位 key（或请求头 `X-VDisp-Key`），无 key 返回 401；key 已直接写进手册。
+- daemon 启动流程说明同步为「启动脚本与 dex 随 APK 分发」。
+
+### 版本 / 发布
+- 版本号统一升至 **3.2.6**（App `versionCode 8`、Operit 插件、dsh-go / DSH 插件）；成品整理到 `成品/v3.2.6/`。
+
 ## [3.2.5] — 2026-12-31
 
 ### 新增

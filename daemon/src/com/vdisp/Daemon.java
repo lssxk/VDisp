@@ -324,6 +324,10 @@ public class Daemon {
     /** 通用：以 shell 身份给 App 发广播（App 的接收器要求发送方持 DUMP，shell 满足）。 */
     private static boolean broadcastToApp(Intent intent) {
         try {
+            // 必须带 FLAG_RECEIVER_INCLUDE_BACKGROUND(0x01000000)：
+            // 否则 App 在后台时系统按 "skipped by policy: Background execution not allowed"
+            // 静默丢弃（enqueue 后不 dispatch），比如 text 的无障碍回退、SHOW_OVERLAY。
+            intent.addFlags(0x01000000);
             Object am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
             Method m = Class.forName("android.app.IActivityManager").getMethod("broadcastIntent",
                     Class.forName("android.app.IApplicationThread"), Intent.class, String.class,
@@ -747,10 +751,12 @@ public class Daemon {
                             a11yErr = String.valueOf(tt);
                         }
                         if (a11yOk) {
+                            log("text fallback -> accessibility broadcast ok");
                             res.put("ok", true);
                             res.put("method", "accessibility");
                         } else {
                             // 回退 2：input text（仅 ASCII）
+                            log("text fallback -> accessibility broadcast failed: " + a11yErr);
                             String out = exec("/system/bin/input", "-d", "" + id, "text", text);
                             res.put("ok", true);
                             res.put("method", "input");

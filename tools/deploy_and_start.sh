@@ -84,8 +84,21 @@ case "$1" in
     ;;
 esac
 
-cp "$HERE/vdisp.dex" "$DEX_DST" || exit 1
-cp "$HERE/vdisp_start.sh" "$START_DST" || exit 1
+# v3.2.6：dex / 启动脚本默认使用已安装 APK 携带的（assets/vdisp.dex、assets/vdisp_start.sh）；
+# 解不出来时用脚本同目录的文件兜底。
+APK="$(pm path com.vdisp.app 2>/dev/null | head -1 | sed 's/^package://')"
+FROM_APK=0
+if [ -n "$APK" ] && [ -s "$APK" ]; then
+  if unzip -p "$APK" assets/vdisp.dex > "$DEX_DST.new" 2>/dev/null && [ -s "$DEX_DST.new" ]; then
+    mv -f "$DEX_DST.new" "$DEX_DST" && FROM_APK=1
+    unzip -p "$APK" assets/vdisp_start.sh > "$START_DST.new" 2>/dev/null \
+      && [ -s "$START_DST.new" ] && mv -f "$START_DST.new" "$START_DST"
+  fi
+fi
+if [ "$FROM_APK" != "1" ]; then
+  cp "$HERE/vdisp.dex" "$DEX_DST" || exit 1
+fi
+[ -s "$START_DST" ] || cp "$HERE/vdisp_start.sh" "$START_DST" || exit 1
 chmod 755 "$START_DST"
 
 if is_daemon_pid "$(cat $PIDF 2>/dev/null)"; then

@@ -7,7 +7,7 @@ METADATA
         "zh": "虚拟屏工具",
         "en": "Virtual Display Tools"
     },
-    "description": "VDisp 虚拟屏的 AI 工具：创建/销毁虚拟屏、点击/滑动/输入、启动应用到虚拟屏、读取虚拟屏控件树、截图、控制物理屏小窗。v2 通过 daemon 的 HTTP 127.0.0.1:18502 执行。daemon 启动流程（固定，禁止自行探索）：① 先调 vd_state 探测 daemon 是否在运行；② 未运行（unreachable）→ 直接执行启动脚本，不要去文件系统里找/扫、不要遍历 /proc、不要翻源码；③ 启动脚本随 APK 分发：APK 内相对位置 assets/vdisp_start.sh（部署后 /data/local/tmp/vdisp_start.sh）；④ setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &（普通 nohup 会被 shell 回收）；⑤ 等 1–2 秒后重试 vd_state，成功再继续原操作。daemon 未运行会自动拉起；手动启动 daemon 必须用 setsid 脱离 shell 会话。",
+    "description": "VDisp 虚拟屏的 AI 工具：创建/销毁虚拟屏、点击/滑动/输入、启动应用到虚拟屏、读取虚拟屏控件树、截图、控制物理屏小窗。v2 通过 daemon 的 HTTP 127.0.0.1:18502 执行。daemon 启动流程（固定，禁止自行探索）：① 先调 vd_state 探测 daemon 是否在运行；② 未运行（unreachable）→ 直接执行启动脚本，不要去文件系统里找/扫、不要遍历 /proc、不要翻源码；③ 启动脚本与 dex 随 APK 分发：APK 内相对位置 assets/vdisp_start.sh、assets/vdisp.dex（部署后 /data/local/tmp/vdisp_start.sh、/data/local/tmp/vdisp.dex；dex 默认用 APK 携带的，插件自动拉起时直接从已安装 APK 的 assets 解出，不要从 /sdcard 候选目录复制）；④ setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &（普通 nohup 会被 shell 回收）；⑤ 等 1–2 秒后重试 vd_state，成功再继续原操作。daemon 未运行会自动拉起；手动启动 daemon 必须用 setsid 脱离 shell 会话。特定情况下可直接走 HTTP 接口（需要 key）：POST http://127.0.0.1:18502/cmd（Content-Type: application/json），JSON body 必须带固定 64 位 key（或请求头 X-VDisp-Key）= c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec；例：{\"cmd\":\"state\",\"key\":\"c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec\"}。可用 cmd：state / create / destroy / tap / longpress / swipe / text / key / launch / screenshot / ui_dump / show_overlay / hide_overlay（无 key 返回 401）。",
     "category": "Utility",
     "tools": [
         {
@@ -114,13 +114,15 @@ var VDISP_KEY = "c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fe
 // vdisp_start.sh（与 VDisp/app/assets/vdisp_start.sh 相同），base64 内嵌，供自动部署到 /data/local/tmp
 var VDISP_START_SH_B64 = "IyEvc3lzdGVtL2Jpbi9zaAojIFZEaXNwIGRhZW1vbiDlkK/liqjohJrmnKzvvIhNMe+8iQojCiMg6IOM5pmv77yaT3Blcml0IOeahOWGhee9riBBbmRyb2lkIHN5c3RlbSBzaGVsbCDnmoQgZW52IOaegeeugO+8iOWPquaciSBIT01FL1BBVEgvVE1QRElS77yJ77yMCiMg55u05o6l6LeRIGFwcF9wcm9jZXNzIOS8muaKpSAiQU5EUk9JRF9EQVRBIGVudmlyb25tZW50IHZhcmlhYmxlIHVuc2V0Iu+8mwojIOihpeS6hiBBTkRST0lEX0RBVEEg5LmL5ZCO6L+Y5Lya5ZugIEJPT1RDTEFTU1BBVEggLyBERVgyT0FUQk9PVENMQVNTUEFUSCDkuLrnqbrogIwKIyBBUlQgYWJvcnTvvIhDaGVjayBmYWlsZWQ6ICFsb2NhdGlvbi5lbXB0eSgp77yJ44CCCiMg5omA5Lul6L+Z6YeM5LuO5ZCM5py65Lu75oSP5LiA5LiqIHNoZWxsKHVpZCAyMDAwKSDov5vnqIvnmoQgL3Byb2MvPHBpZD4vZW52aXJvbiDmioTkuIDku73lrozmlbTnjq/looPjgIIKIwojIOeUqOazle+8mgojICAgdmRpc3Bfc3RhcnQuc2ggWy0tdz0xMDgwIC0taD0yNDAwIC0tZHBpPTQ4MCAtLW5hbWU9dmRpc3AgLS1wb3J0PTE4NTAwIC0tZnBvcnQ9MTg1MDFdCiMg5YmN5Y+w6L+Q6KGM77yb6KaB5bi46am76K+355SoIG5vaHVwIC4uLiAmCgpERVg9IiR7VkRJU1BfREVYOi0vZGF0YS9sb2NhbC90bXAvdmRpc3AuZGV4fSIKRU5WRklMRT0iJHtWRElTUF9FTlZGSUxFOi0vZGF0YS9sb2NhbC90bXAvdmRpc3BfZW52LnNofSIKCiMgMSkg546v5aKD5Y+Y6YeP77ya5LyY5YWI55So5bey5pyJ5b+r54Wn77yM5ZCm5YiZ546w5Zy65LuOIHNoZWxsIOi/m+eoi+aKhAppZiBbICEgLXMgIiRFTlZGSUxFIiBdOyB0aGVuCiAgZm9yIHAgaW4gL3Byb2MvWzAtOV0qOyBkbwogICAgcGlkPSIke3AjL3Byb2MvfSIKICAgIFsgLXIgIiRwL2Vudmlyb24iIF0gfHwgY29udGludWUKICAgIHVpZD0kKGF3ayAnL15VaWQ6L3twcmludCAkMn0nICIkcC9zdGF0dXMiIDI+L2Rldi9udWxsKQogICAgWyAiJHVpZCIgPSAiMjAwMCIgXSB8fCBjb250aW51ZQogICAgaWYgdHIgJ1wwJyAnXG4nIDwgIiRwL2Vudmlyb24iIDI+L2Rldi9udWxsIHwgZ3JlcCAtcSAnXkJPT1RDTEFTU1BBVEg9JzsgdGhlbgogICAgICB0ciAnXDAnICdcbicgPCAiJHAvZW52aXJvbiIgXAogICAgICAgIHwgZ3JlcCAtRSAnXihBTkRST0lEX1JPT1R8QU5EUk9JRF9EQVRBfEFORFJPSURfQVJUX1JPT1R8QU5EUk9JRF9JMThOX1JPT1R8QU5EUk9JRF9UWkRBVEFfUk9PVHxBTkRST0lEX0FTU0VUU3xBTkRST0lEX1NUT1JBR0V8QVNFQ19NT1VOVFBPSU5UfEJPT1RDTEFTU1BBVEh8REVYMk9BVEJPT1RDTEFTU1BBVEh8U1RBTkRBTE9ORV9TWVNURU1TRVJWRVJfSkFSU3xTWVNURU1TRVJWRVJDTEFTU1BBVEh8RVhURVJOQUxfU1RPUkFHRXxET1dOTE9BRF9DQUNIRXxNRU1UQUdfT1BUSU9OU3xQQVRIfFRNUERJUik9JyBcCiAgICAgICAgfCBhd2sgLUY9ICd7az0kMTsgc3ViKC9eW149XSo9LywiIik7IHByaW50ZiAiZXhwb3J0ICVzPVx4Mjclc1x4MjdcbiIsIGssICQwfScgXAogICAgICAgID4gIiRFTlZGSUxFIgogICAgICBicmVhawogICAgZmkKICBkb25lCmZpCgppZiBbIC1zICIkRU5WRklMRSIgXTsgdGhlbgogIC4gIiRFTlZGSUxFIgplbHNlCiAgIyDlhZzlupXvvJroh7PlsJHnu5nkuIrov5nkupvvvIzog73ov4cgQVJUIOWIneWni+WMlu+8iOiLpeS7jeWksei0peivt+eUqOWujOaVtOW/q+eFp++8iQogIGV4cG9ydCBBTkRST0lEX1JPT1Q9L3N5c3RlbQogIGV4cG9ydCBBTkRST0lEX0RBVEE9L2RhdGEKICBleHBvcnQgQU5EUk9JRF9BUlRfUk9PVD0vYXBleC9jb20uYW5kcm9pZC5hcnQKICBleHBvcnQgQU5EUk9JRF9JMThOX1JPT1Q9L2FwZXgvY29tLmFuZHJvaWQuaTE4bgogIGV4cG9ydCBBTkRST0lEX1RaREFUQV9ST09UPS9hcGV4L2NvbS5hbmRyb2lkLnR6ZGF0YQpmaQoKZXhwb3J0IENMQVNTUEFUSD0iJERFWCIKZXhlYyAvc3lzdGVtL2Jpbi9hcHBfcHJvY2VzcyAvc3lzdGVtL2JpbiBjb20udmRpc3AuRGFlbW9uICIkQCIK";
 
-// daemon 可能从这些位置找新版 vdisp.dex（交给 shell 复制到 /data/local/tmp/vdisp.dex）
-var VDISP_DEX_CANDIDATES = [
-    "/sdcard/Qperit2/Operitxuniping/成品/v3.2/vdisp.dex",
-    "/sdcard/Qperit2/Operitxuniping/VDisp/daemon/build/vdisp.dex",
-    "/storage/emulated/0/Qperit2/Operitxuniping/成品/v3.2/vdisp.dex",
-    "/storage/emulated/0/Qperit2/Operitxuniping/VDisp/daemon/build/vdisp.dex"
-];
+// v3.2.6：dex / 启动脚本默认使用 APK 携带的——从已安装 APK（pm path com.vdisp.app）的
+// assets/vdisp.dex、assets/vdisp_start.sh 解出到 /data/local/tmp；不再从 /sdcard 候选目录复制
+// （那些文件可能和 APK 版本不一致，是旧 dex）。
+var VD_DEPLOY_FROM_APK = ""
+    + "APK=$(pm path com.vdisp.app 2>/dev/null | head -1 | sed 's/^package://'); "
+    + "if [ -n \"$APK\" ] && [ -s \"$APK\" ]; then "
+    + "unzip -p \"$APK\" assets/vdisp.dex > $D/vdisp.dex.new 2>/dev/null && [ -s $D/vdisp.dex.new ] && mv -f $D/vdisp.dex.new $D/vdisp.dex; "
+    + "unzip -p \"$APK\" assets/vdisp_start.sh > $D/vdisp_start.sh.new 2>/dev/null && [ -s $D/vdisp_start.sh.new ] && mv -f $D/vdisp_start.sh.new $D/vdisp_start.sh; "
+    + "fi; ";
 
 /**
  * 尺寸预设（与 App 控制台一致）。
@@ -209,10 +211,9 @@ var VD_DAEMON_PID_CHECK = "P=$(cat $D/vdisp.pid 2>/dev/null); [ -n \"$P\" ] && [
  * force=true ：不看 already-running，先按 cmdline 身份校验杀掉旧 daemon（避免端口冲突）再启动。
  */
 function buildStartCmd(force) {
-    var cands = VDISP_DEX_CANDIDATES.map(function (p) { return "'" + p + "'"; }).join(" ");
     var cmd = ""
         + "D=/data/local/tmp; "
-        + "for c in " + cands + "; do if [ -s \"$c\" ]; then cp -f \"$c\" $D/vdisp.dex.new && mv -f $D/vdisp.dex.new $D/vdisp.dex; break; fi; done; "
+        + VD_DEPLOY_FROM_APK
         + "if [ ! -s $D/vdisp_start.sh ]; then echo '" + VDISP_START_SH_B64 + "' | base64 -d > $D/vdisp_start.sh; fi; "
         + "chmod 755 $D/vdisp_start.sh 2>/dev/null; "
         + "if [ -s $D/vdisp.dex ] && [ -s $D/vdisp_start.sh ]; then ";

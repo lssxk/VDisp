@@ -27,31 +27,25 @@ const VD_PRESETS = {
 
 const START_SCRIPT_CANDIDATES = [
   join(PLUGIN_ROOT, 'assets', 'vdisp_start.sh'),
-  '/sdcard/Qperit2/Operitxuniping/成品/v3.2/vdisp_start.sh',
-  '/sdcard/Qperit2/Operitxuniping/VDisp/app/assets/vdisp_start.sh',
-  '/storage/emulated/0/Qperit2/Operitxuniping/成品/v3.2/vdisp_start.sh',
-  '/storage/emulated/0/Qperit2/Operitxuniping/VDisp/app/assets/vdisp_start.sh',
 ]
 
 const DEX_CANDIDATES = [
   join(PLUGIN_ROOT, 'assets', 'vdisp.dex'),
-  '/sdcard/Qperit2/Operitxuniping/成品/v3.2/vdisp.dex',
-  '/sdcard/Qperit2/Operitxuniping/VDisp/daemon/build/vdisp.dex',
-  '/storage/emulated/0/Qperit2/Operitxuniping/成品/v3.2/vdisp.dex',
-  '/storage/emulated/0/Qperit2/Operitxuniping/VDisp/daemon/build/vdisp.dex',
 ]
 
+// v3.2.6：dex / 启动脚本默认使用 APK 携带的——从已安装 APK（pm path com.vdisp.app）的
+// assets/vdisp.dex、assets/vdisp_start.sh 解出到 /data/local/tmp；不再从 /sdcard 候选目录复制。
+const DEPLOY_FROM_APK =
+  'APK=$(pm path com.vdisp.app 2>/dev/null | head -1 | sed "s/^package://"); ' +
+  'if [ -n "$APK" ] && [ -s "$APK" ]; then ' +
+  'unzip -p "$APK" assets/vdisp.dex > $D/vdisp.dex.new 2>/dev/null && [ -s $D/vdisp.dex.new ] && mv -f $D/vdisp.dex.new $D/vdisp.dex; ' +
+  'unzip -p "$APK" assets/vdisp_start.sh > $D/vdisp_start.sh.new 2>/dev/null && [ -s $D/vdisp_start.sh.new ] && mv -f $D/vdisp_start.sh.new $D/vdisp_start.sh; ' +
+  'fi; '
+
 function androidShellCommand() {
-  const dirs = [
-    '/sdcard/Qperit2/Operitxuniping/成品/v3.2',
-    '/storage/emulated/0/Qperit2/Operitxuniping/成品/v3.2',
-    '/sdcard/Qperit2/Operitxuniping/vdisp-dshgo/assets',
-  ]
-  const dirList = dirs.map((d) => `"${d}"`).join(' ')
   return (
     'D=/data/local/tmp; ' +
-    `for d in ${dirList}; do if [ -s "$d/vdisp.dex" ]; then cp -f "$d/vdisp.dex" $D/vdisp.dex.new && mv -f $D/vdisp.dex.new $D/vdisp.dex; ` +
-    'cp -f "$d/vdisp_start.sh" $D/vdisp_start.sh.new 2>/dev/null && mv -f $D/vdisp_start.sh.new $D/vdisp_start.sh; break; fi; done; ' +
+    DEPLOY_FROM_APK +
     'chmod 755 $D/vdisp_start.sh 2>/dev/null; ' +
     // v3.2.3：pid 会被系统循环复用，kill 前校验 /proc/<pid>/cmdline 是 com.vdisp.Daemon，避免误杀无关进程
     'P=$(cat $D/vdisp.pid 2>/dev/null); ' +
@@ -107,8 +101,9 @@ function trySpawnStart() {
   const run = (bin) => {
     try {
       const cmd = `D=/data/local/tmp; ` +
-        (dex ? `cp -f "${dex}" $D/vdisp.dex; ` : '') +
-        `cp -f "${script}" $D/vdisp_start.sh; chmod 755 $D/vdisp_start.sh; ` +
+        DEPLOY_FROM_APK +
+        (dex ? `[ -s $D/vdisp.dex ] || cp -f "${dex}" $D/vdisp.dex; ` : '') +
+        `[ -s $D/vdisp_start.sh ] || cp -f "${script}" $D/vdisp_start.sh; chmod 755 $D/vdisp_start.sh; ` +
         // v3.2.3：旧 daemon 仍在跑（旧版/卡死）时按 cmdline 身份校验后先结束它，再启动；pid 被复用时不动
         `P=$(cat $D/vdisp.pid 2>/dev/null); ` +
         `if [ -n "$P" ] && [ -d /proc/$P ] && tr "\\0" " " < /proc/$P/cmdline 2>/dev/null | grep -q "com.vdisp.Daemon"; then kill $P 2>/dev/null; sleep 1; fi; ` +
@@ -492,7 +487,8 @@ export function apply(ctx) {
                 '操作虚拟屏用插件工具：vd_create / vd_state / vd_destroy / vd_tap / vd_longpress / vd_swipe / vd_text / vd_key / vd_launch / vd_ui_dump / vd_screenshot / vd_overlay。',
                 'AI 创建虚拟屏后 App 会自动在后台显示悬浮小窗，不需要用户手动打开 VDisp。',
                 '如果 vd_* 工具返回 ok:false 且带 hint.tool = android_shell：先调用 android_shell 工具执行 hint.command 启动 daemon（可能需要用户确认一次），然后再重试原工具。',
-                'daemon 启动流程（固定，禁止自行探索）：① 先调 vd_state 探测 daemon 是否在运行；② 未运行（unreachable）→ 直接执行启动脚本，不要去文件系统里找/扫、不要遍历 /proc、不要翻源码；③ 启动脚本随 APK 分发：APK 内相对位置 assets/vdisp_start.sh（部署后 /data/local/tmp/vdisp_start.sh）；④ 手动启动必须用 setsid 脱离 shell 会话（普通 `nohup ... &` 会被回收）：`setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &`；⑤ 等 1–2 秒后重试 vd_state。',
+                'daemon 启动流程（固定，禁止自行探索）：① 先调 vd_state 探测 daemon 是否在运行；② 未运行（unreachable）→ 直接执行启动脚本，不要去文件系统里找/扫、不要遍历 /proc、不要翻源码；③ 启动脚本与 dex 随 APK 分发：APK 内相对位置 assets/vdisp_start.sh、assets/vdisp.dex（部署后 /data/local/tmp/vdisp_start.sh、/data/local/tmp/vdisp.dex；dex 默认用 APK 携带的，不要从 /sdcard 候选目录复制）；④ 手动启动必须用 setsid 脱离 shell 会话（普通 `nohup ... &` 会被回收）：`setsid sh /data/local/tmp/vdisp_start.sh --w=1260 --h=2100 --dpi=560 --name=vdisp >> /data/local/tmp/vdisp.log 2>&1 < /dev/null &`；⑤ 等 1–2 秒后重试 vd_state。',
+                '特定情况下可直接走 HTTP 接口（需要 key）：POST http://127.0.0.1:18502/cmd（Content-Type: application/json），JSON body 必须带固定 64 位 key（或请求头 X-VDisp-Key）= c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec；例：{"cmd":"state","key":"c2c2394e01b2f8032ac2b4fb3506689936dadf0e4b476352d6ba15f69e525fec"}。可用 cmd：state / create / destroy / tap / longpress / swipe / text / key / launch / screenshot / ui_dump / show_overlay / hide_overlay（无 key 返回 401）。',
                 '截图后返回 savedPath；读取该文件即可查看画面。',
               ].join('\n'),
           }),
